@@ -21,7 +21,7 @@ export function RequestRow({ request: r, action }: { request: RestockRequest; ac
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 leading-snug font-semibold group-hover:text-primary">{r.itemName}</span><RequestBadge status={r.status} /></span>
           <span className="mt-0.5 block text-[15px]"><span className="nums">{amount(r.quantityReceived ?? r.quantityRequested, r.unit)}</span> {r.quantityReceived !== null ? "received" : "requested"}{isStaff ? "" : `, ${r.departmentName}`}</span>
-          <span className="block text-sm text-muted-foreground">{r.code}, {timeAgo(r.updatedAt)}</span>
+          <span className="block text-sm text-muted-foreground">{r.code}, {r.requestedByName.split(" ")[0]}, {timeAgo(r.updatedAt)}</span>
         </span>
       </Link>
       {action && <div className="w-full sm:w-auto [&>button]:w-full">{action}</div>}

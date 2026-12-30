@@ -18,12 +18,13 @@ const DEPARTMENTS: Record<string, DocumentData> = {
   [PT]: { name: "Physiotherapy", code: "PHY", staffRole: "physiotherapist", description: "", head: "Dinda Putri", phone: "+62 61 555 0101", location: "Floor 1, treatment rooms" },
   [CL]: { name: "Cleaning Service", code: "CLN", staffRole: "cleaning", description: "", head: "Sari Handayani", phone: "+62 61 555 0102", location: "Ground floor, utility room" },
 };
-type Person = "manager" | "dinda" | "rizky" | "sari";
+type Person = "manager" | "dinda" | "rizky" | "sari" | "andi";
 const PEOPLE: Record<Person, { name: string; email: string; role: Role; departmentId: string | null }> = {
   manager: { name: "Maya Siregar", email: "manager@jadephysio.example", role: "manager", departmentId: null },
   dinda: { name: "Dinda Putri", email: "physio@jadephysio.example", role: "physiotherapist", departmentId: PT },
   rizky: { name: "Rizky Lubis", email: "physio2@jadephysio.example", role: "physiotherapist", departmentId: PT },
   sari: { name: "Sari Handayani", email: "cleaning@jadephysio.example", role: "cleaning", departmentId: CL },
+  andi: { name: "Andi Nasution", email: "cleaning2@jadephysio.example", role: "cleaning", departmentId: CL },
 };
 const T = "Treatment supplies", E = "Exercise equipment", K = "Cleaning products", S = "Consumables";
 /** name, sku, category, departments, unit, minimum, stock now, typical use, location, drawing, description */
@@ -54,7 +55,7 @@ const REQUESTS: [string, RequestStatus, Person, number, number, number, string, 
   ["PT-ROLL-45", "REJECTED", "rizky", 6, 0, 8, "Would like more for group class", "We still have 8. Let's check again next month."],
   ["SH-GLOVE-M", "RECEIVED", "dinda", 12, 12, 4, "Opening the last boxes", ""],
   ["PT-GEL-250", "SENDING", "dinda", 12, 0, 3, "Only 3 bottles left", "Arrives with the Tuesday delivery"],
-  ["CL-SOAP-500", "SENDING", "sari", 12, 0, 2, "Restrooms are nearly out", ""],
+  ["CL-SOAP-500", "SENDING", "andi", 12, 0, 2, "Restrooms are nearly out", ""],
   ["PT-PAD-04", "APPROVED", "rizky", 15, 0, 1, "TENS sessions are fully booked", ""],
   ["PT-TAPE-05", "PENDING", "dinda", 20, 0, 0.08, "Used the last roll this morning", ""],
   ["CL-MOP-01", "PENDING", "sari", 6, 0, 0.03, "The last head is worn out", ""],
@@ -157,7 +158,7 @@ async function build(actor: Actor) {
 
     // Work backwards from today's quantity, so every "before" and "after" lines up.
     type Event = { when: number; type: MovementType; n: number; by: Person | "admin"; notes: string; request?: (typeof requests)[number] };
-    const staff: Person[] = departmentIds.includes(PT) ? (departmentIds.includes(CL) ? ["dinda", "sari", "rizky"] : ["dinda", "rizky"]) : ["sari"];
+    const staff: Person[] = departmentIds.includes(PT) ? (departmentIds.includes(CL) ? ["dinda", "sari", "rizky", "andi"] : ["dinda", "rizky"]) : ["sari", "andi"];
     const events: Event[] = Array.from({ length: 6 + Math.floor(rand() * 4) }, () => ({
       when: workday(rand() * 27), type: "STOCK_OUT" as const, n: round2(use * (1 + Math.floor(rand() * 2))), by: staff[Math.floor(rand() * staff.length)],
       notes: departmentIds.includes(PT) ? ["Morning sessions", "Afternoon sessions", "Home visit", ""][Math.floor(rand() * 4)] : ["Treatment rooms", "Reception and restrooms", "Weekly deep clean", ""][Math.floor(rand() * 4)],

@@ -47,7 +47,7 @@ Every push to `main` redeploys automatically. After changing an environment vari
 
 ## Try it with demo data
 
-**Settings > Load demo data** adds 16 items with a month of history, restock requests at every step, and four staff accounts with a random password that is shown once. **Remove demo data** takes it all out again and leaves your own records alone.
+**Settings > Load demo data** adds 16 items with a month of history, restock requests at every step, and five staff accounts with a random password that is shown once. **Remove demo data** takes it all out again and leaves your own records alone.
 
 ## Push notifications
 
@@ -58,6 +58,8 @@ Each person turns them on for their own device under **Notifications**. On iPhon
 People can't register. An Admin creates every account under **User Management**, and the server refuses any other account. Sign-in lasts a year and renews itself. It ends when the person signs out, is deactivated, or their password changes. To also stop strangers from creating unused accounts in Firebase, turn off **Authentication > Settings > User actions > Enable create (sign-up)**.
 
 ## Who can do what
+
+Access goes by department, not by person. Everyone in a department sees the same stock, requests and alerts, and any of them can confirm a delivery and mark it stocked, whoever asked for it. The history records who did each step.
 
 | | Admin | Manager | Physiotherapist / Cleaning Service |
 | --- | --- | --- | --- |

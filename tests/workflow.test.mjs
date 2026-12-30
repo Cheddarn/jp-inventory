@@ -397,7 +397,7 @@ test("demo data loads consistently and comes out without touching real records",
   await physio.denied(403, "POST", "/api/demo");
   const demo = await admin.ok("POST", "/api/demo");
   await admin.denied(409, "POST", "/api/demo");
-  assert.equal(demo.users.length, 4);
+  assert.equal(demo.users.length, 5);
   assert.equal(demo.photos, 16);
   const items = (await admin.ok("GET", "/api/items")).filter((i) => !before.items.includes(i.id));
   assert.equal(items.length, 16);
@@ -419,6 +419,26 @@ test("demo data loads consistently and comes out without touching real records",
   assert.equal((await staff.call("GET", "/api/items")).status, 401);
   assert.ok(!(await admin.ok("GET", "/api/movements")).rows.some((m) => items.some((i) => i.id === m.itemId)));
   assert.ok(!(await admin.ok("GET", "/api/requests")).rows.some((r) => items.some((i) => i.id === r.itemId)));
+});
+
+test("everyone in a department shares its stock and can confirm each other's deliveries", async () => {
+  await admin.ok("POST", "/api/users", { name: "Cici Cleaner", email: "cleaner2@test.dev", password: P, role: "cleaning", departmentId: "cleaning" });
+  const colleague = await signIn("cleaner2@test.dev", P);
+  const names = async (c) => (await c.ok("GET", "/api/items")).map((i) => i.id);
+  assert.deepEqual(await names(colleague), await names(cleaner));
+  const before = await quantity(cleaner, soap);
+  const { id, code } = await request(cleaner, soap, 4);
+  const url = `/api/requests/${id}`;
+  assert.ok((await colleague.ok("GET", "/api/requests?open=1")).some((r) => r.id === id), "a colleague sees the request");
+  const boss = await signIn("admin@test.dev", P);
+  await boss.ok("POST", url, act("approve"));
+  await boss.ok("POST", url, act("send"));
+  for (const c of [cleaner, colleague]) assert.ok((await notices(c)).some((n) => n.title === `${code} is sending`), "both are told");
+  await physio.denied(403, "POST", url, act("receive", { quantityReceived: 4, receivedOn: TODAY, photos: [] }));
+  await colleague.ok("POST", url, act("receive", { quantityReceived: 4, receivedOn: TODAY, photos: [] }));
+  await cleaner.ok("POST", url, act("stock"));
+  assert.equal(await quantity(colleague, soap), before + 4);
+  assert.deepEqual((await cleaner.ok("GET", url)).request.history.slice(-2).map((h) => h.userName), ["Cici Cleaner", "Carl Cleaner"]);
 });
 
 test("role changes and deactivation apply immediately", async () => {

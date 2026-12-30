@@ -54,7 +54,7 @@ export default function InventoryPage() {
 
   return (
     <>
-      <PageHeader title={isStaff ? "My inventory" : "Inventory"} action={<>{pdf}{add}</>} />
+      <PageHeader title={isStaff ? "Department stock" : "Inventory"} action={<>{pdf}{add}</>} />
       <div className="mb-4 grid gap-3">
         <div className="flex gap-2">
           <SearchInput className="flex-1" value={search} onChange={(v) => { setSearch(v); setShown(PAGE); }} placeholder="Search name or SKU" />

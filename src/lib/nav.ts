@@ -15,10 +15,10 @@ const profile: NavItem = { href: "/profile", label: "Profile", icon: CircleUser 
 const lowStock: NavItem = { href: "/low-stock", label: "Low Stock", icon: TriangleAlert };
 
 const staff: NavItem[] = [
-  home, { ...inventory, label: "My Inventory", short: "Stock" },
+  home, { ...inventory, label: "Department Stock", short: "Stock" },
   { href: "/usage", label: "Record Usage", short: "Use", icon: PackageMinus },
   { href: "/requests/new", label: "Request Restock", icon: PackagePlus },
-  { ...requests, label: "My Requests" },
+  { ...requests, label: "Department Requests" },
   { href: "/receiving", label: "Received Items", short: "Receive", icon: PackageCheck },
   notifications, profile,
 ];

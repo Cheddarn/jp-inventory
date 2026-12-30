@@ -157,8 +157,8 @@ function StaffView({ d }: { d: Dashboard }) {
   const arriving = d.openRequests.filter((r) => r.status === "SENDING" || r.status === "RECEIVED");
   return (
     <>
-      {arriving.length > 0 && <Section title="Deliveries for you"><Card><ul className="divide-y">{arriving.map((r) => <RequestRow key={r.id} request={r} action={<RequestActions request={r} size="sm" />} />)}</ul></Card></Section>}
-      <Section title="My requests" href="/requests"><Pipeline d={d} /></Section>
+      {arriving.length > 0 && <Section title="Deliveries to confirm"><Card><ul className="divide-y">{arriving.map((r) => <RequestRow key={r.id} request={r} action={<RequestActions request={r} size="sm" />} />)}</ul></Card></Section>}
+      <Section title="Department requests" href="/requests"><Pipeline d={d} /></Section>
       {d.attention.length > 0 && (
         <Section title="Needs restocking" href="/low-stock">
           <Card><ul className="py-1.5">

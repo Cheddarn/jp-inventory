@@ -25,7 +25,7 @@ export default function RequestsPage() {
   const rows = open.data?.filter((r) => tab === "OPEN" || r.status === tab);
   return (
     <>
-      <PageHeader title={isStaff ? "My requests" : "Restock requests"} action={canOpen(me.role, "/requests/new") && <Button asChild><Link href="/requests/new"><Plus />Request restock</Link></Button>} />
+      <PageHeader title={isStaff ? "Department requests" : "Restock requests"} action={canOpen(me.role, "/requests/new") && <Button asChild><Link href="/requests/new"><Plus />Request restock</Link></Button>} />
       <div className="mb-4">
         <Chips<Tab> label="Request status" value={tab} onChange={setTab} options={[
           ...(isStaff ? [{ value: "OPEN" as const, label: "In progress", count: open.data?.length ?? 0 }] : []),

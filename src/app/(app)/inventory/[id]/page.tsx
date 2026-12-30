@@ -35,7 +35,7 @@ function ItemView({ item, openRequests }: Detail) {
   ];
   return (
     <>
-      <PageHeader back={{ href: "/inventory", label: isStaff ? "My inventory" : "Inventory" }} title={item.name} action={isAdmin && (
+      <PageHeader back={{ href: "/inventory", label: isStaff ? "Department stock" : "Inventory" }} title={item.name} action={isAdmin && (
         <>
           <Button asChild variant="outline" size="sm"><Link href={`/inventory/${item.id}/edit`}><Pencil />Edit</Link></Button>
           <ConfirmDialog destructive trigger={<Button variant="outline" size="sm" className="text-out"><Trash2 />Delete</Button>} title={`Delete ${item.name}?`} confirm="Delete item"
