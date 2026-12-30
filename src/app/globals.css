@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans/wght.css";
+
+:root {
+  --background: #f4f6f9;
+  --foreground: #14233b;
+  --card: #ffffff;
+  --muted: #edf1f6;
+  --muted-foreground: #566479;
+  --border: #dde4ec;
+  --input: #c6d0dc;
+  --primary: #1f5fd0;
+  --primary-hover: #194fb0;
+  --primary-soft: #e9f0fd;
+  --ok: #14764a;
+  --ok-soft: #e5f4ec;
+  --ok-fill: #23a068;
+  --low: #8f5300;
+  --low-soft: #fdf1dc;
+  --low-fill: #e0940f;
+  --out: #b3261e;
+  --out-soft: #fdeae8;
+  --out-fill: #d33c32;
+}
+@theme inline {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-fill: var(--ok-fill);
+  --color-low: var(--low);
+  --color-low-soft: var(--low-soft);
+  --color-low-fill: var(--low-fill);
+  --color-out: var(--out);
+  --color-out-soft: var(--out-soft);
+  --color-out-fill: var(--out-fill);
+  --shadow-card: 0 1px 2px rgb(20 35 59 / 0.05);
+  --shadow-lift: 0 12px 32px -8px rgb(20 35 59 / 0.28);
+  --animate-sheet: sheet 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 0.16s ease-out;
+  @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+}
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, select, summary, [role="button"] { cursor: pointer; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
+}
+.nums { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff; }
+}

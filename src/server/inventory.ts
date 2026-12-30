@@ -1,0 +1,255 @@
+import "server-only";
+import type { DocumentData, Transaction } from "firebase-admin/firestore";
+import type { z } from "zod";
+import type { itemSchema, movementSchema, newItemSchema } from "@/lib/schemas";
+import {
+  allowsDecimals, isManagement, isStaff, round2, stockStatus, type Item, type Movement, type MovementType,
+} from "@/lib/types";
+import type { Actor } from "./auth";
+import { listCategories, listDepartments, departmentName } from "./departments";
+import { AppError, forbidden, invalid, notFound } from "./errors";
+import { col, db, iso, now } from "./firebase";
+import { addLog } from "./logs";
+import { activeRecipients, inDepartments, notify, notifyIfLower } from "./notifications";
+import { pageQuery } from "./paging";
+import { attachPhotos, checkPhotos, deletePhoto } from "./photos";
+
+export function toItem(id: string, d: DocumentData): Item {
+  return {
+    id, name: d.name, sku: d.sku, categoryId: d.categoryId, description: d.description, quantity: d.quantity,
+    minStock: d.minStock, unit: d.unit, departmentIds: d.departmentIds, location: d.location, photoId: d.photoId ?? null,
+    status: stockStatus(d.quantity, d.minStock), createdAt: iso(d.createdAt), updatedAt: iso(d.updatedAt),
+  };
+}
+export function toMovement(id: string, d: DocumentData): Movement {
+  return {
+    id, itemId: d.itemId, itemName: d.itemName, unit: d.unit, type: d.type, previousQuantity: d.previousQuantity,
+    change: d.change, newQuantity: d.newQuantity, userId: d.userId, userName: d.userName, departmentId: d.departmentId,
+    departmentName: d.departmentName, notes: d.notes, transactionDate: d.transactionDate, requestId: d.requestId ?? null,
+    createdAt: iso(d.createdAt),
+  };
+}
+
+export const canSee = (actor: Actor, departmentIds: string[]) =>
+  isManagement(actor.role) || (actor.departmentId !== null && departmentIds.includes(actor.departmentId));
+
+/** Whole numbers for countable units; up to 2 decimals for liters and kilograms. */
+export function checkAmount(unit: string, n: number, field: string) {
+  if (!allowsDecimals(unit) && !Number.isInteger(n)) throw invalid(field, `Use a whole number for ${unit.toLowerCase()}`);
+}
+
+export async function listItems(actor: Actor): Promise<Item[]> {
+  const q = isManagement(actor.role) ? col.items() : col.items().where("departmentIds", "array-contains", actor.departmentId);
+  return (await q.get()).docs.map((d) => toItem(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getItem(actor: Actor, id: string) {
+  const doc = await col.items().doc(id).get();
+  if (!doc.exists) throw notFound("Item");
+  const item = toItem(id, doc.data()!);
+  if (!canSee(actor, item.departmentIds)) throw forbidden("This item belongs to another department.");
+  const open = await col.requests().where("itemId", "==", id).where("open", "==", true).get();
+  return {
+    item,
+    openRequests: open.docs
+      .filter((d) => canSee(actor, [d.get("departmentId")]))
+      .map((d) => ({ id: d.id, code: d.get("code") as string, status: d.get("status") as string, departmentName: d.get("departmentName") as string })),
+  };
+}
+
+async function checkReferences(data: { categoryId: string; departmentIds: string[] }) {
+  const [categories, departments] = await Promise.all([listCategories(), listDepartments()]);
+  if (!categories.some((c) => c.id === data.categoryId)) throw invalid("categoryId", "Choose a category");
+  if (!data.departmentIds.every((d) => departments.some((x) => x.id === d))) throw invalid("departmentIds", "Choose a department");
+  if (new Set(data.departmentIds).size !== data.departmentIds.length) throw invalid("departmentIds", "Choose each department once");
+}
+async function checkSku(tx: Transaction, sku: string, ownId: string | null) {
+  const same = await tx.get(col.items().where("skuKey", "==", sku.toLowerCase()).limit(2));
+  if (same.docs.some((d) => d.id !== ownId)) throw invalid("sku", "Another item already uses this SKU");
+}
+
+interface QuantityChange {
+  movementId: string;
+  type: MovementType;
+  newQuantity: number;
+  departmentId: string;
+  departmentName: string;
+  notes: string;
+  transactionDate: string;
+  requestId?: string;
+}
+/**
+ * The only place that changes a stock quantity. Runs inside a transaction that has
+ * already read the item, so two people acting at once can't overwrite each other.
+ */
+export function writeQuantity(
+  tx: Transaction, actor: Actor, item: Item, c: QuantityChange, recipients: Awaited<ReturnType<typeof activeRecipients>>,
+) {
+  if (c.newQuantity < 0) throw new AppError(409, `Only ${item.quantity} ${item.unit.toLowerCase()} in stock.`);
+  const at = now();
+  tx.update(col.items().doc(item.id), { quantity: c.newQuantity, updatedAt: at });
+  // create() fails if this movement already exists, so a change can never be applied twice.
+  tx.create(col.movements().doc(c.movementId), {
+    itemId: item.id, itemName: item.name, unit: item.unit, type: c.type,
+    previousQuantity: item.quantity, change: round2(c.newQuantity - item.quantity), newQuantity: c.newQuantity,
+    userId: actor.id, userName: actor.name, departmentId: c.departmentId, departmentName: c.departmentName,
+    notes: c.notes, transactionDate: c.transactionDate, requestId: c.requestId ?? null, createdAt: at,
+    sortKey: `${iso(at)}_${c.movementId}`,
+    departmentKey: `${c.departmentId}_${iso(at)}_${c.movementId}`,
+    itemKey: `${item.id}_${iso(at)}_${c.movementId}`,
+  });
+  notifyIfLower(tx, recipients, item, item, { quantity: c.newQuantity, minStock: item.minStock });
+}
+
+export async function createItem(actor: Actor, input: z.infer<typeof newItemSchema>) {
+  const { opId, quantity, ...data } = input;
+  checkAmount(data.unit, quantity, "quantity");
+  checkAmount(data.unit, data.minStock, "minStock");
+  await checkReferences(data);
+  const ref = col.items().doc(opId);
+  const deptName = await departmentName(data.departmentIds[0]);
+  await db().runTransaction(async (tx) => {
+    if ((await tx.get(ref)).exists) return;
+    await checkSku(tx, data.sku, null);
+    const photos = data.photoId ? [{ id: data.photoId, kind: "product" as const }] : [];
+    await checkPhotos(tx, actor, photos, ["product"]);
+    const at = now();
+    tx.create(ref, { ...data, skuKey: data.sku.toLowerCase(), quantity, createdAt: at, updatedAt: at, createdBy: actor.id });
+    attachPhotos(tx, photos, data.departmentIds);
+    if (quantity > 0) {
+      const movementId = `opening_${opId}`;
+      tx.create(col.movements().doc(movementId), {
+        itemId: opId, itemName: data.name, unit: data.unit, type: "STOCK_IN", previousQuantity: 0, change: quantity,
+        newQuantity: quantity, userId: actor.id, userName: actor.name, departmentId: data.departmentIds[0],
+        departmentName: deptName, notes: "Opening stock", transactionDate: iso(at).slice(0, 10), requestId: null, createdAt: at,
+        sortKey: `${iso(at)}_${movementId}`,
+        departmentKey: `${data.departmentIds[0]}_${iso(at)}_${movementId}`,
+        itemKey: `${opId}_${iso(at)}_${movementId}`,
+      });
+    }
+    addLog(tx, actor, "item.created", opId, `Added ${data.name} (${data.sku})`);
+  });
+  return { id: opId };
+}
+
+export async function updateItem(actor: Actor, id: string, data: z.infer<typeof itemSchema>) {
+  checkAmount(data.unit, data.minStock, "minStock");
+  await checkReferences(data);
+  const recipients = await activeRecipients();
+  const ref = col.items().doc(id);
+  const replaced = await db().runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) throw notFound("Item");
+    const old = toItem(id, doc.data()!);
+    checkAmount(data.unit, old.quantity, "unit");
+    await checkSku(tx, data.sku, id);
+    const changedPhoto = data.photoId !== old.photoId;
+    const photos = changedPhoto && data.photoId ? [{ id: data.photoId, kind: "product" as const }] : [];
+    await checkPhotos(tx, actor, photos, ["product"]);
+    tx.update(ref, { ...data, skuKey: data.sku.toLowerCase(), updatedAt: now() });
+    attachPhotos(tx, photos, data.departmentIds);
+    if (!changedPhoto && old.photoId) tx.update(col.photos().doc(old.photoId), { departmentIds: data.departmentIds });
+    notifyIfLower(tx, recipients, { ...data, id }, old, { quantity: old.quantity, minStock: data.minStock });
+    const minNote = data.minStock !== old.minStock ? `, minimum ${old.minStock} to ${data.minStock}` : "";
+    addLog(tx, actor, "item.updated", id, `Edited ${data.name} (${data.sku})${minNote}`);
+    return changedPhoto ? old.photoId : null;
+  });
+  if (replaced) await deletePhoto(replaced).catch(console.error);
+  return { id };
+}
+
+export async function deleteItem(actor: Actor, id: string) {
+  const ref = col.items().doc(id);
+  const photoId = await db().runTransaction(async (tx) => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) throw notFound("Item");
+    const open = await tx.get(col.requests().where("itemId", "==", id).where("open", "==", true).limit(1));
+    if (!open.empty) throw new AppError(409, `Finish restock request ${open.docs[0].get("code")} first. It is still open for this item.`);
+    tx.delete(ref);
+    addLog(tx, actor, "item.deleted", id, `Deleted ${doc.get("name")} (${doc.get("sku")}) with ${doc.get("quantity")} in stock`);
+    return doc.get("photoId") as string | null;
+  });
+  if (photoId) await deletePhoto(photoId).catch(console.error);
+}
+
+/** Which department a movement is recorded under. Staff always act for their own. */
+export function actingDepartment(actor: Actor, item: Item, chosen: string | undefined): string {
+  if (isStaff(actor.role)) return actor.departmentId!;
+  if (chosen) {
+    if (!item.departmentIds.includes(chosen)) throw invalid("departmentId", "This item isn't assigned to that department");
+    return chosen;
+  }
+  if (item.departmentIds.length === 1) return item.departmentIds[0];
+  throw invalid("departmentId", "Choose a department");
+}
+
+const LOG_ACTION = { STOCK_IN: "stock.added", STOCK_OUT: "stock.deducted", ADJUSTMENT: "stock.adjusted" } as const;
+
+export async function recordMovement(actor: Actor, input: z.infer<typeof movementSchema>) {
+  if (actor.role === "manager") throw forbidden("Managers can view stock but not change it.");
+  if (input.type !== "STOCK_OUT" && actor.role !== "admin") {
+    throw forbidden("Only an Admin can add or adjust stock directly. Request a restock instead.");
+  }
+  const [recipients, departments] = await Promise.all([activeRecipients(), listDepartments()]);
+  return db().runTransaction(async (tx) => {
+    const movementRef = col.movements().doc(input.opId);
+    const [done, doc] = await Promise.all([tx.get(movementRef), tx.get(col.items().doc(input.itemId))]);
+    if (done.exists) {
+      if (done.get("userId") !== actor.id) throw forbidden();
+      return { newQuantity: done.get("newQuantity") as number };
+    }
+    if (!doc.exists) throw notFound("Item");
+    const item = toItem(doc.id, doc.data()!);
+    if (!canSee(actor, item.departmentIds)) throw forbidden("This item belongs to another department.");
+    const departmentId = actingDepartment(actor, item, input.departmentId);
+    const entered = input.type === "ADJUSTMENT" ? input.newQuantity : input.quantity;
+    checkAmount(item.unit, entered, input.type === "ADJUSTMENT" ? "newQuantity" : "quantity");
+    if (input.type === "STOCK_OUT" && entered > item.quantity) {
+      throw invalid("quantity", item.quantity === 0 ? "This item is out of stock" : `Only ${item.quantity} ${item.unit.toLowerCase()} in stock`);
+    }
+    if (input.type === "ADJUSTMENT" && entered === item.quantity) throw invalid("newQuantity", "This is already the current quantity");
+    const newQuantity =
+      input.type === "ADJUSTMENT" ? entered : round2(item.quantity + (input.type === "STOCK_IN" ? entered : -entered));
+    writeQuantity(tx, actor, item, {
+      movementId: input.opId, type: input.type, newQuantity, departmentId,
+      departmentName: departments.find((d) => d.id === departmentId)?.name ?? "",
+      notes: input.notes, transactionDate: input.type === "STOCK_IN" ? input.transactionDate : iso(now()).slice(0, 10),
+    }, recipients);
+    addLog(tx, actor, LOG_ACTION[input.type], item.id, `${item.name}: ${item.quantity} to ${newQuantity} ${item.unit.toLowerCase()}`);
+    return { newQuantity };
+  });
+}
+
+export async function listMovements(actor: Actor, q: { cursor: string | null; itemId?: string; type?: string; departmentId?: string; search?: string }) {
+  const filter = (m: Movement) =>
+    (!q.type || m.type === q.type) && (!q.search || `${m.itemName} ${m.userName}`.toLowerCase().includes(q.search.toLowerCase()));
+  const common = { collection: col.movements(), cursor: q.cursor, map: toMovement, filter };
+  if (q.itemId) {
+    const doc = await col.items().doc(q.itemId).get();
+    if (!doc.exists) throw notFound("Item");
+    if (!canSee(actor, doc.get("departmentIds"))) throw forbidden();
+    return pageQuery({ ...common, key: "itemKey", prefix: `${q.itemId}_`, size: 15 });
+  }
+  const departmentId = isStaff(actor.role) ? actor.departmentId! : q.departmentId;
+  return departmentId
+    ? pageQuery({ ...common, key: "departmentKey", prefix: `${departmentId}_` })
+    : pageQuery({ ...common, key: "sortKey" });
+}
+
+/** Lets Admin or Manager nudge the department that owns a low item to send a request. */
+export async function remindDepartment(actor: Actor, itemId: string) {
+  const { item, openRequests } = await getItem(actor, itemId);
+  if (item.status === "IN_STOCK") throw new AppError(409, "This item is back above its minimum.");
+  if (openRequests.length) throw new AppError(409, `Request ${openRequests[0].code} is already open for this item.`);
+  const to = inDepartments(await activeRecipients(), item.departmentIds);
+  if (!to.length) throw new AppError(409, "No active staff are assigned to this item's department yet.");
+  const batch = db().batch();
+  notify(batch, to, {
+    title: `Please request a restock of ${item.name}`,
+    body: `${actor.name} noticed there are ${item.quantity} ${item.unit.toLowerCase()} left.`,
+    link: `/requests/new?item=${item.id}`, kind: item.status === "OUT_OF_STOCK" ? "out" : "low",
+  });
+  addLog(batch, actor, "stock.reminder", item.id, `Asked the department to restock ${item.name}`);
+  await batch.commit();
+  return { reminded: to.length };
+}

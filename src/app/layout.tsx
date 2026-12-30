@@ -1,0 +1,20 @@
+import type { Metadata, Viewport } from "next";
+import { Toaster } from "sonner";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Clinic Inventory", description: "Stock, restock requests and deliveries for the clinic.",
+  robots: { index: false, follow: false }, appleWebApp: { capable: true, title: "Inventory" },
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <Toaster position="top-center" richColors toastOptions={{ style: { fontFamily: "inherit", fontSize: 15 } }} />
+      </body>
+    </html>
+  );
+}

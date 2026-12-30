@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Photos are uploaded and served by the app's server, which checks role and
+// department for every file. Nobody can reach the bucket directly.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

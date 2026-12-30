@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// The browser never talks to Firestore. Every read and write goes through the
+// app's server, which checks the signed-in user's role and department before it
+// touches the database (src/server). The server uses the Admin SDK, which is not
+// subject to these rules, so the safest rule for everyone else is "no".
+//
+// If you add direct client access later, open one collection at a time here.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

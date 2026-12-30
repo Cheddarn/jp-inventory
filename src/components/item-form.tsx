@@ -1,0 +1,83 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, refresh, useSubmit } from "@/lib/client";
+import { itemSchema, newItemSchema } from "@/lib/schemas";
+import { UNITS, type Item } from "@/lib/types";
+import { useMeta } from "./meta";
+import { Photo, PhotoButtons, uploadAll, type PickedPhoto } from "./photos";
+import { Button } from "./ui/button";
+import { Card } from "./ui/card";
+import { Field, Input, QuantityInput, Select, Textarea, toNumber } from "./ui/form";
+
+export function ItemForm({ item }: { item?: Item }) {
+  const router = useRouter();
+  const { departments, categories, settings } = useMeta();
+  const [opId] = useState(() => crypto.randomUUID());
+  const [f, setF] = useState({
+    name: item?.name ?? "", sku: item?.sku ?? "", categoryId: item?.categoryId ?? "", description: item?.description ?? "",
+    unit: item?.unit ?? "Pieces", location: item?.location ?? "", departmentIds: item?.departmentIds ?? ([] as string[]),
+    minStock: String(item?.minStock ?? settings.defaultMinStock), quantity: "0", photoId: item?.photoId ?? null,
+  });
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const { busy, errors, submit } = useSubmit();
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  return (
+    <form noValidate className="grid gap-5 lg:grid-cols-[1fr_20rem] lg:items-start" onSubmit={async (e) => {
+      e.preventDefault();
+      const { quantity, ...rest } = f;
+      const data = { ...rest, minStock: toNumber(f.minStock) };
+      const withPhoto = async <T extends { photoId: string | null }>(d: T) => ({ ...d, photoId: photo ? (await uploadAll([photo]))[0].id : d.photoId });
+      let id = item?.id;
+      const ok = item
+        ? await submit(itemSchema, data, async (d) => api("PUT", `/api/items/${item.id}`, await withPhoto(d)))
+        : await submit(newItemSchema, { ...data, quantity: toNumber(quantity), opId }, async (d) => { id = (await api<{ id: string }>("POST", "/api/items", await withPhoto(d))).id; });
+      if (ok) {
+        toast.success(item ? "Changes saved" : `${f.name} added`);
+        await refresh();
+        router.replace(`/inventory/${id}`);
+      }
+    }}>
+      <Card className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
+        <Field label="Product name" error={errors.name} className="sm:col-span-2">{(p) => <Input {...p} value={f.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
+        <Field label="SKU / item code" error={errors.sku}>{(p) => <Input {...p} value={f.sku} autoCapitalize="characters" onChange={(e) => set({ sku: e.target.value })} />}</Field>
+        <Field label="Category" error={errors.categoryId}>{(p) => <Select {...p} value={f.categoryId} onChange={(e) => set({ categoryId: e.target.value })}><option value="">Choose…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
+        <fieldset className="grid gap-1.5 sm:col-span-2">
+          <legend className="mb-1.5 text-[15px] font-semibold">Departments that use it</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {departments.map((d) => (
+              <label key={d.id} className="flex h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-3.5 has-checked:border-primary has-checked:bg-primary-soft">
+                <input type="checkbox" className="size-5 accent-primary" checked={f.departmentIds.includes(d.id)} onChange={(e) => set({ departmentIds: e.target.checked ? [...f.departmentIds, d.id] : f.departmentIds.filter((x) => x !== d.id) })} />{d.name}
+              </label>
+            ))}
+          </div>
+          {errors.departmentIds ? <p className="text-sm font-medium text-out">{errors.departmentIds}</p> : <p className="text-sm text-muted-foreground">Choose both to share one stock between departments</p>}
+        </fieldset>
+        <Field label="Unit" error={errors.unit}>{(p) => <Select {...p} value={f.unit} onChange={(e) => set({ unit: e.target.value as Item["unit"] })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select>}</Field>
+        <Field label="Storage location" optional error={errors.location}>{(p) => <Input {...p} value={f.location} placeholder="Cabinet A, shelf 2" onChange={(e) => set({ location: e.target.value })} />}</Field>
+        {!item && <Field label="Quantity in stock now" error={errors.quantity}>{(p) => <QuantityInput {...p} value={f.quantity} onChange={(quantity) => set({ quantity })} unit={f.unit} />}</Field>}
+        <Field label="Minimum stock level" error={errors.minStock} hint="At or below this, the item counts as low and alerts go out">{(p) => <QuantityInput {...p} value={f.minStock} onChange={(minStock) => set({ minStock })} unit={f.unit} />}</Field>
+        <Field label="Description" optional error={errors.description} className="sm:col-span-2">{(p) => <Textarea {...p} value={f.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
+        {item && <p className="text-sm text-muted-foreground sm:col-span-2">To change the quantity, use Add stock, Record usage or Adjust on the item page. Every change is kept in its history.</p>}
+      </Card>
+      <div className="grid gap-5">
+        <Card className="grid gap-3 p-4 sm:p-5">
+          <h2 className="text-[15px] font-semibold">Product photo</h2>
+          {photo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={photo.url} alt="Preview" className="aspect-square w-full max-w-72 rounded-xl object-cover" />
+            : <Photo id={f.photoId} alt={f.name || "Product"} size="full" className="aspect-square w-full max-w-72" />}
+          <PhotoButtons onPick={([file]) => setPhoto({ file, url: URL.createObjectURL(file), kind: "product" })} />
+          {(photo || f.photoId) && <Button variant="ghost" size="sm" className="justify-self-start text-out" onClick={() => { if (photo) setPhoto(null); else set({ photoId: null }); }}>{photo ? "Discard new photo" : "Remove photo"}</Button>}
+        </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+          <Button type="submit" busy={busy} className="lg:order-first">{item ? "Save changes" : "Add item"}</Button>
+          <Button variant="outline" className="order-first lg:order-none" onClick={() => router.back()}>Cancel</Button>
+        </div>
+      </div>
+    </form>
+  );
+}
