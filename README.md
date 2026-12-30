@@ -1,6 +1,6 @@
 # jp-inventory
 
-Inventory and restock requests for a physiotherapy clinic. Four roles, mobile first, with Firebase as the only backend and Vercel for hosting.
+Inventory and restock requests for Jade Physio. Four roles, mobile first, with Firebase as the only backend and Vercel for hosting.
 
 Built with Next.js, React, TypeScript, Tailwind CSS, shadcn/ui-style components on Radix, Lucide, Recharts, Firebase Auth, Cloud Firestore and Firebase Storage.
 
@@ -13,7 +13,7 @@ You can do all of this in a browser. No command line is needed.
 In the [Firebase console](https://console.firebase.google.com):
 
 1. **Create a project.** Analytics isn't needed.
-2. **Authentication > Get started > Email/Password > Enable.**
+2. **Authentication > Get started > Email/Password > Enable.** Then **Users > Add user** with your own email and a password. This will be the first Admin.
 3. **Firestore Database > Create database.** Pick a location near you (`asia-southeast1` matches the Singapore region in `vercel.json`) and choose **production mode**. The location can't be changed later.
 4. **Storage > Get started**, also in production mode. Firebase asks you to move to the pay-as-you-go **Blaze** plan for this. Small clinics usually stay within or close to the free allowance, but it depends on the bucket's location, so set a budget alert. Without Storage, everything except photos still works.
 5. **Project settings > General > Your apps > Web (`</>`).** Register an app and keep the config values open.
@@ -32,17 +32,17 @@ Production mode blocks all direct browser access. That is what this app wants, a
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `projectId` |
 | `FIREBASE_SERVICE_ACCOUNT` | the whole contents of the downloaded JSON file |
 | `FIREBASE_STORAGE_BUCKET` | `storageBucket`, for example `my-project.firebasestorage.app` |
-| `SETUP_KEY` | a long random phrase you make up, at least 12 characters |
+| `ADMIN_EMAIL` | the email of the account you create in step 1 |
 
 The three `NEXT_PUBLIC_` values are meant to be public. The other three stay on the server.
 
 Vercel's free Hobby plan is for non-commercial use, so check whether your clinic needs Pro.
 
-### 3. Create the first Admin
+### 3. Sign in as Admin
 
-Open your site. It goes to `/setup` the first time. Enter your details and the `SETUP_KEY`. This creates the Admin account and the Physiotherapy and Cleaning Service departments, then closes for good. You can delete `SETUP_KEY` from Vercel afterwards.
+Open your site and sign in with the account you added in Firebase. The first time, the account whose email matches `ADMIN_EMAIL` becomes the Admin, and the Physiotherapy and Cleaning Service departments are created. This happens once; after that `ADMIN_EMAIL` has no effect.
 
-Next: **User Management** to add staff, then **Inventory > Add item**. On a phone, use the browser's **Add to Home Screen** to open it like an app.
+Next: **User Management** to add staff (not in the Firebase console, because the app needs their role), then **Inventory > Add item**. On a phone, use the browser's **Add to Home Screen** to open it like an app.
 
 Every push to `main` redeploys automatically. After changing an environment variable, redeploy from Vercel's Deployments page.
 

@@ -78,10 +78,7 @@ const timezone = z.string().max(60).refine((tz) => {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; }
 }, "Choose a valid time zone");
 export const settingsSchema = z.object({ clinicName: required("Clinic name", 60), defaultMinStock: level, timezone });
-export const setupSchema = z.object({
-  setupKey: z.string().min(1, "Setup key is required").max(200), clinicName: required("Clinic name", 60),
-  name: required("Your name", 80), email: z.email("Enter a valid email").max(200), password, timezone,
-});
+export const sessionSchema = z.object({ idToken: z.string().min(1).max(5000), timezone: timezone.catch("Asia/Jakarta") });
 
 /** Flattens zod errors to { field: message } for forms. */
 export function fieldErrors(error: z.ZodError): Record<string, string> {

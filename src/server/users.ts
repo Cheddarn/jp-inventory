@@ -1,10 +1,9 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
 import type { z } from "zod";
-import type { editUserSchema, newUserSchema, setupSchema } from "@/lib/schemas";
+import type { editUserSchema, newUserSchema } from "@/lib/schemas";
 import { isStaff, ROLE_LABEL, type Role, type UserRow } from "@/lib/types";
 import type { Actor } from "./auth";
-import { listDepartments } from "./departments";
+import { DEFAULT_SETTINGS, listDepartments } from "./departments";
 import { AppError, invalid, notFound } from "./errors";
 import { auth, col, db, iso, now } from "./firebase";
 import { addLog } from "./logs";
@@ -90,36 +89,31 @@ export async function renameSelf(actor: Actor, name: string) {
 
 export const isSetUp = async () => (await col.system().doc("setup").get()).exists;
 
-const digest = (s: string) => createHash("sha256").update(s).digest();
 const STARTER_CATEGORIES = ["Treatment supplies", "Exercise equipment", "Cleaning products", "Consumables"];
 
-/** Creates the first Admin and the two departments. Works once, and only with SETUP_KEY. */
-export async function runSetup(input: z.infer<typeof setupSchema>) {
-  const expected = process.env.SETUP_KEY ?? "";
-  if (expected.length < 12) throw new AppError(503, "Add a SETUP_KEY of at least 12 characters to the environment variables, then redeploy.");
-  if (!timingSafeEqual(digest(input.setupKey), digest(expected))) throw invalid("setupKey", "That setup key is not correct");
+export const adminEmail = () => (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+
+/**
+ * First sign-in only: the Firebase account whose email matches ADMIN_EMAIL becomes the first
+ * Admin, and the two departments are created. Anyone can register an account with the public
+ * API key, so "whoever signs in first" would not be safe. Once done, ADMIN_EMAIL has no effect.
+ */
+export async function claimFirstAdmin(uid: string, email: string, displayName: string, timezone: string): Promise<boolean> {
+  if (!adminEmail() || email.toLowerCase() !== adminEmail()) return false;
   const lock = col.system().doc("setup");
-  try { await lock.create({ at: now() }); } catch (e) {
-    if ((e as { code?: number }).code === 6) throw new AppError(409, "The clinic is already set up. Sign in instead.");
-    throw e;
-  }
-  let uid: string | null = null;
-  try {
-    const email = input.email.toLowerCase();
-    uid = (await auth().createUser({ email, password: input.password, displayName: input.name }).catch(explainAuthError)).uid;
-    await auth().setCustomUserClaims(uid, { role: "admin", departmentId: null });
+  const name = displayName.trim() || "Admin";
+  const claimed = await db().runTransaction(async (tx) => {
+    if ((await tx.get(lock)).exists) return false;
     const at = now();
-    const batch = db().batch();
-    batch.create(col.users().doc(uid), { name: input.name, email, role: "admin", departmentId: null, active: true, createdAt: at, lastLoginAt: null });
-    batch.set(col.departments().doc("physiotherapy"), { name: "Physiotherapy", staffRole: "physiotherapist", description: "", updatedAt: at });
-    batch.set(col.departments().doc("cleaning"), { name: "Cleaning Service", staffRole: "cleaning", description: "", updatedAt: at });
-    for (const name of STARTER_CATEGORIES) batch.set(col.categories().doc(), { name, updatedAt: at });
-    batch.set(col.system().doc("settings"), { clinicName: input.clinicName, defaultMinStock: 5, timezone: input.timezone });
-    addLog(batch, { id: uid, name: input.name, role: "admin", departmentId: null, departmentName: "" }, "system.setup", null, "Set up the clinic");
-    await batch.commit();
-  } catch (e) {
-    if (uid) await auth().deleteUser(uid).catch(() => {});
-    await lock.delete().catch(() => {});
-    throw e;
-  }
+    tx.create(lock, { at, by: uid });
+    tx.create(col.users().doc(uid), { name, email: email.toLowerCase(), role: "admin", departmentId: null, active: true, createdAt: at, lastLoginAt: null });
+    tx.set(col.departments().doc("physiotherapy"), { name: "Physiotherapy", staffRole: "physiotherapist", description: "", updatedAt: at });
+    tx.set(col.departments().doc("cleaning"), { name: "Cleaning Service", staffRole: "cleaning", description: "", updatedAt: at });
+    for (const c of STARTER_CATEGORIES) tx.set(col.categories().doc(), { name: c, updatedAt: at });
+    tx.set(col.system().doc("settings"), { ...DEFAULT_SETTINGS, timezone });
+    addLog(tx, { id: uid, name, role: "admin", departmentId: null, departmentName: "" }, "system.setup", null, "Set up the clinic");
+    return true;
+  });
+  if (claimed) await auth().setCustomUserClaims(uid, { role: "admin", departmentId: null });
+  return claimed;
 }

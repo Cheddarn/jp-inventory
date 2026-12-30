@@ -54,13 +54,17 @@ async function photo(c, kind, bytes, status = 200) {
 }
 
 before(async () => {
-  const setup = { setupKey: "local-test-setup-key", clinicName: "Test Clinic", name: "Ada Admin", email: "admin@test.dev", password: P, timezone: "Asia/Jakarta" };
-  await anon.denied(422, "POST", "/api/setup", { ...setup, setupKey: "wrong-key-wrong-key" });
-  await anon.ok("POST", "/api/setup", setup);
-  await anon.denied(409, "POST", "/api/setup", { ...setup, email: "second@test.dev" });
+  const register = (email, displayName) => fetch(AUTH.replace("signInWithPassword", "signUp"), {
+    method: "POST", body: JSON.stringify({ email, password: P, displayName }), headers: { "content-type": "application/json" },
+  });
+  await register("early@test.dev");
+  assert.equal((await signIn("early@test.dev", P)).session.status, 403, "being first is not enough to become Admin");
+  await register("admin@test.dev", "Ada Admin");
   admin = await signIn("admin@test.dev", P);
   assert.equal(admin.session.status, 200);
   meta = await admin.ok("GET", "/api/meta");
+  assert.equal(meta.settings.clinicName, "Jade Physio");
+  assert.deepEqual([meta.me.role, meta.me.name], ["admin", "Ada Admin"]);
   assert.deepEqual(meta.departments.map((d) => d.name), ["Cleaning Service", "Physiotherapy"]);
   for (const [key, name, role, departmentId] of [
     ["manager", "Maya Manager", "manager", null], ["physio", "Pia Physio", "physiotherapist", "physiotherapy"],

@@ -21,7 +21,7 @@ export async function listCategories(): Promise<Category[]> {
   return snap.docs.map((d) => ({ id: d.id, name: d.get("name") })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export const DEFAULT_SETTINGS: Settings = { clinicName: "Clinic Inventory", defaultMinStock: 5, timezone: "UTC" };
+export const DEFAULT_SETTINGS: Settings = { clinicName: "Jade Physio", defaultMinStock: 5, timezone: "Asia/Jakarta" };
 export async function getSettings(): Promise<Settings> {
   const d = (await col.system().doc("settings").get()).data();
   return {

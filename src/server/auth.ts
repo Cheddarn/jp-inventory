@@ -6,6 +6,7 @@ import { auth, col, iso, now } from "./firebase";
 import { AppError } from "./errors";
 import { addLog } from "./logs";
 import { departmentName } from "./departments";
+import { claimFirstAdmin } from "./users";
 
 export const SESSION_COOKIE = "session";
 const SESSION_MS = 5 * 24 * 60 * 60 * 1000;
@@ -46,7 +47,7 @@ export async function requireActor(): Promise<Actor> {
   return actor;
 }
 
-export async function startSession(idToken: string) {
+export async function startSession(idToken: string, timezone: string) {
   let decoded;
   try { decoded = await auth().verifyIdToken(idToken); } catch (e) {
     if (e instanceof AppError) throw e;
@@ -54,7 +55,8 @@ export async function startSession(idToken: string) {
   }
   if (Date.now() / 1000 - decoded.auth_time > 300) throw new AppError(401, "Sign in again to continue.");
   const ref = col.users().doc(decoded.uid);
-  const u = (await ref.get()).data();
+  let u = (await ref.get()).data();
+  if (!u && (await claimFirstAdmin(decoded.uid, decoded.email ?? "", decoded.name ?? "", timezone))) u = (await ref.get()).data();
   if (!u) throw new AppError(403, "This account hasn't been set up for the clinic. Ask an Admin to add you.");
   if (!u.active) throw new AppError(403, "This account is deactivated. Ask an Admin to turn it back on.");
   const cookie = await auth().createSessionCookie(idToken, { expiresIn: SESSION_MS });

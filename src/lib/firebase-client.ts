@@ -37,7 +37,7 @@ export async function signIn(email: string, password: string) {
   try {
     idToken = await (await signInWithEmailAndPassword(auth(), email, password)).user.getIdToken();
   } catch (e) { throw explain(e); }
-  await api("POST", "/api/session", { idToken });
+  await api("POST", "/api/session", { idToken, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   await signOut(auth());
 }
 export async function requestPasswordReset(email: string) {
