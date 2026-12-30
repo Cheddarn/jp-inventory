@@ -8,7 +8,7 @@ for (const line of readFileSync(".env.test", "utf8").split("\n")) {
   if (m) env[m[1]] = m[2];
 }
 const children = [];
-const start = (cmd, args) => children.push(spawn(cmd, args, { env, stdio: ["ignore", "inherit", "inherit"], detached: true }));
+const start = (cmd, args, extra = {}) => children.push(spawn(cmd, args, { env: { ...env, ...extra }, stdio: ["ignore", "inherit", "inherit"], detached: true }));
 const stop = () => children.forEach((c) => { try { process.kill(-c.pid); } catch { /* already gone */ } });
 const run = (cmd, args) => new Promise((resolve) => spawn(cmd, args, { env, stdio: "inherit" }).on("exit", resolve));
 async function ready(url) {
@@ -24,7 +24,8 @@ try {
   start("node", ["tests/support/local-backend.mjs"]);
   const firebase = process.env.FIREBASE_BIN ? [process.env.FIREBASE_BIN, []] : ["npx", ["--yes", "firebase-tools"]];
   start(firebase[0], [...firebase[1], "emulators:start", "--only", "auth", "--project", "demo-clinic"]);
-  start("npx", ["next", "start", "-p", "3100"]);
+  // Vercel's Node runtime refuses require() of ES modules, which plain Node 22 allows. Test under the same rule.
+  start("npx", ["next", "start", "-p", "3100"], { NODE_OPTIONS: "--no-experimental-require-module" });
   await Promise.all([ready("http://127.0.0.1:9099"), ready("http://127.0.0.1:9199/__files"), ready("http://127.0.0.1:3100/login")]);
   code = process.argv.includes("--serve")
     ? await new Promise(() => console.log("Serving on http://localhost:3100"))
