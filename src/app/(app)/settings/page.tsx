@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/common";
 import { DemoData } from "@/components/demo";
 import { useMeta } from "@/components/meta";
+import { RealtimeSetup } from "@/components/realtime";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
@@ -29,6 +30,7 @@ export default function SettingsPage() {
           <Button type="submit" busy={busy}>{t("Save settings")}</Button>
         </form>
       </Card>
+      <RealtimeSetup />
       <DemoData />
     </>
   );

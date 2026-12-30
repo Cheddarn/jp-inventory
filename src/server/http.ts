@@ -6,6 +6,7 @@ import type { Role } from "@/lib/types";
 import { fieldErrors } from "@/lib/schemas";
 import { requireActor, type Actor } from "./auth";
 import { AppError, forbidden } from "./errors";
+import { announcing } from "./realtime";
 import { renewSession } from "./session";
 
 interface Context<A> { lang: Lang; req: NextRequest; actor: A; params: Record<string, string>; query: URLSearchParams }
@@ -56,7 +57,8 @@ export function route(roles: Role[] | "any", fn: (c: Context<Actor>) => Promise<
       const actor = await requireActor();
       await renewSession();
       if (roles !== "any" && !roles.includes(actor.role)) throw forbidden();
-      return fn({ lang: langOf(req), req, actor, params: await args.params, query: req.nextUrl.searchParams });
+      const context = { lang: langOf(req), req, actor, params: await args.params, query: req.nextUrl.searchParams };
+      return req.method === "GET" ? fn(context) : announcing(() => fn(context));
     });
 }
 

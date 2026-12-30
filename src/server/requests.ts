@@ -16,6 +16,7 @@ import { activeRecipients, inDepartments, management, notify } from "./notificat
 import { pageQuery } from "./paging";
 import { attachPhotos, checkPhotos } from "./photos";
 import { transact } from "./push";
+import { affects } from "./realtime";
 
 export function toRequest(id: string, d: DocumentData, actor: Pick<Actor, "role">): RestockRequest {
   const r: RestockRequest = {
@@ -56,6 +57,7 @@ export async function createRequest(actor: Actor, input: z.infer<typeof newReque
     const number = ((counter.get("value") as number | undefined) ?? 0) + 1;
     const code = `RR-${String(number).padStart(5, "0")}`;
     const at = now();
+    affects(departmentId);
     tx.set(counterRef, { value: number });
     tx.create(ref, {
       code, itemId: item.id, itemName: item.name, itemSku: item.sku, itemPhotoId: item.photoId, unit: item.unit,
@@ -158,6 +160,7 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
       ...(doc.get("history") ?? []),
       { status: rule.to, userId: actor.id, userName: actor.name, role: actor.role, at, note: input.note },
     ];
+    affects(r.departmentId);
     tx.update(ref, update);
     const everyone = [...inDepartments(recipients, [r.departmentId]), ...(rule.by === "department" ? management(recipients) : [])];
     notify(tx, everyone, {
@@ -173,6 +176,7 @@ export async function addInternalNote(actor: Actor, id: string, note: string) {
   await db().runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) throw notFound("Request");
+    affects(doc.get("departmentId"));
     tx.update(ref, { internalNotes: [...(doc.get("internalNotes") ?? []), { userId: actor.id, userName: actor.name, at: now(), note }] });
     addLog(tx, actor, "request.note", id, m("{code}: added an internal note", { code: doc.get("code") }));
   });

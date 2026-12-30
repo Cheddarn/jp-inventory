@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, refresh, useApi } from "@/lib/client";
 import { activeHref, canOpen, NAV, TABS } from "@/lib/nav";
+import { startRealtime } from "@/lib/realtime";
 import { syncPush, turnOffPush } from "@/lib/push-client";
 import { ROLE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, []);
+  useEffect(() => startRealtime(), []);
   const unread = data?.unread ?? 0;
   const nav = NAV[me.role];
   const active = activeHref(me.role, path);

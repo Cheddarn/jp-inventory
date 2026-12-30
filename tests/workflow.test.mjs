@@ -498,6 +498,29 @@ test("SKUs are generated per department, skip codes in use, and never repeat", a
   assert.deepEqual(together.sort(), ["CLN-0002", "CLN-0003", "CLN-0004", "CLN-0005"]);
 });
 
+test("a change signals the affected department and management, and nobody else", async () => {
+  assert.equal(readFileSync("firestore.rules", "utf8"), readFileSync("src/server/rules.ts", "utf8").match(/FIRESTORE_RULES = `([\s\S]*)`;/)[1].replaceAll("\\`", "`").replaceAll("\\${", "${"), "src/server/rules.ts must match firestore.rules");
+  await anon.denied(401, "GET", "/api/realtime");
+  const scope = async (c) => (await c.ok("GET", "/api/realtime")).scope;
+  assert.deepEqual([await scope(admin), await scope(physio), await scope(cleaner)], ["management", "physiotherapy", "cleaning"]);
+  await physio.denied(403, "POST", "/api/realtime/rules");
+  await new Promise((r) => setTimeout(r, 400));
+  const counts = async () => (await fetch("http://127.0.0.1:9199/__signals")).json();
+  const delta = async (work) => {
+    const before = await counts();
+    await work();
+    await new Promise((r) => setTimeout(r, 400));
+    const after = await counts();
+    return Object.fromEntries(["management", "physiotherapy", "cleaning"].map((k) => [k, (after[k] ?? 0) - (before[k] ?? 0)]));
+  };
+  let id;
+  assert.deepEqual(await delta(async () => { ({ id } = await request(physio, gel, 2)); }), { management: 1, physiotherapy: 1, cleaning: 0 });
+  assert.deepEqual(await delta(() => admin.ok("POST", `/api/requests/${id}`, act("approve"))), { management: 1, physiotherapy: 1, cleaning: 0 });
+  assert.deepEqual(await delta(() => physio.denied(403, "POST", `/api/requests/${id}`, act("send"))), { management: 0, physiotherapy: 0, cleaning: 0 }, "a refused action changes nothing");
+  assert.deepEqual(await delta(() => physio.ok("POST", "/api/movements", use(towels, 1))), { management: 1, physiotherapy: 1, cleaning: 1 }, "shared items reach both");
+  assert.deepEqual(await delta(() => admin.ok("POST", "/api/categories", { name: "Signal test" })), { management: 1, physiotherapy: 1, cleaning: 1 });
+});
+
 test("everyone in a department shares its stock and can confirm each other's deliveries", async () => {
   await admin.ok("POST", "/api/users", { name: "Cici Cleaner", email: "cleaner2@test.dev", password: P, role: "cleaning", departmentId: "cleaning" });
   const colleague = await signIn("cleaner2@test.dev", P);

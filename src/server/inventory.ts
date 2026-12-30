@@ -15,6 +15,7 @@ import { activeRecipients, inDepartments, notify, notifyIfLower } from "./notifi
 import { pageQuery } from "./paging";
 import { attachPhotos, checkPhotos, deletePhoto } from "./photos";
 import { commit, transact } from "./push";
+import { affects } from "./realtime";
 
 export function toItem(id: string, d: DocumentData): Item {
   return {
@@ -93,6 +94,7 @@ export function writeQuantity(
 ) {
   if (c.newQuantity < 0) throw new AppError(409, m("Only {a} in stock", { a: { q: item.quantity, u: item.unit } }));
   const at = now();
+  affects(...item.departmentIds, c.departmentId);
   tx.update(col.items().doc(item.id), { quantity: c.newQuantity, updatedAt: at });
   // create() fails if this movement already exists, so a change can never be applied twice.
   tx.create(col.movements().doc(c.movementId), {
@@ -139,6 +141,7 @@ export async function createItem(actor: Actor, input: z.infer<typeof newItemSche
     const photos = data.photoId ? [{ id: data.photoId, kind: "product" as const }] : [];
     await checkPhotos(tx, actor, photos, ["product"]);
     const at = now();
+    affects(...data.departmentIds);
     automatic?.save();
     tx.create(ref, { ...data, skuKey: data.sku.toLowerCase(), quantity, createdAt: at, updatedAt: at, createdBy: actor.id });
     attachPhotos(tx, photos, data.departmentIds);
@@ -169,6 +172,7 @@ export async function updateItem(actor: Actor, id: string, data: z.infer<typeof 
     const old = toItem(id, doc.data()!);
     checkAmount(data.unit, old.quantity, "unit");
     await checkSku(tx, data.sku, id);
+    affects(...old.departmentIds, ...data.departmentIds);
     const changedPhoto = data.photoId !== old.photoId;
     const photos = changedPhoto && data.photoId ? [{ id: data.photoId, kind: "product" as const }] : [];
     await checkPhotos(tx, actor, photos, ["product"]);
@@ -195,6 +199,7 @@ export async function setMinimum(actor: Actor, id: string, minStock: number) {
     const old = toItem(id, doc.data()!);
     checkAmount(old.unit, minStock, "minStock");
     if (minStock === old.minStock) return;
+    affects(...old.departmentIds);
     tx.update(ref, { minStock, updatedAt: now() });
     notifyIfLower(tx, recipients, old, old, { quantity: old.quantity, minStock });
     addLog(tx, actor, "item.minimum", id, m("{name}: minimum {from} to {a}", { name: old.name, from: old.minStock, a: { q: minStock, u: old.unit } }));
@@ -208,6 +213,7 @@ export async function deleteItem(actor: Actor, id: string) {
     if (!doc.exists) throw notFound("Item");
     const open = await tx.get(col.requests().where("itemId", "==", id).where("open", "==", true).limit(1));
     if (!open.empty) throw new AppError(409, m("Finish restock request {code} first. It is still open for this item.", { code: open.docs[0].get("code") }));
+    affects(...(doc.get("departmentIds") as string[]));
     tx.delete(ref);
     addLog(tx, actor, "item.deleted", id, m("Deleted {name} ({sku}) with {n} in stock", { name: doc.get("name"), sku: doc.get("sku"), n: doc.get("quantity") }));
     return doc.get("photoId") as string | null;
@@ -286,6 +292,7 @@ export async function remindDepartment(actor: Actor, itemId: string) {
   if (openRequests.length) throw new AppError(409, m("Request {code} is already open for this item.", { code: openRequests[0].code }));
   const to = inDepartments(await activeRecipients(), item.departmentIds);
   if (!to.length) throw new AppError(409, "No active staff are assigned to this item's department yet.");
+  affects(...item.departmentIds);
   await commit((batch) => {
     notify(batch, to, {
     title: m("Please request a restock of {item}", { item: item.name }),

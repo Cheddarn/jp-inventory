@@ -138,7 +138,12 @@ function applyWrite(w) {
     }
     fields = merged;
   }
+  for (const { fieldPath, increment } of w.updateTransforms ?? []) {
+    if (!increment) throw fail(grpc.status.UNIMPLEMENTED, "transform");
+    fields = { ...fields, [fieldPath]: { integerValue: String((fields[fieldPath] ? num(fields[fieldPath]) : 0) + num(increment)) } };
+  }
   const t = stamp();
+  setImmediate(() => listeners.forEach((l) => l(name)));
   docs.set(name, { fields, version, createTime: current?.createTime ?? t, updateTime: t });
   versions.set(name, version);
 }
@@ -199,6 +204,83 @@ server.addService(pkg.google.firestore.v1.Firestore.service, {
   }),
 });
 
+/**
+ * Live listening for browsers, over the same WebChannel protocol the Firebase web SDK uses.
+ * Only what the app needs: one document per target, allowed by the rule in firestore.rules.
+ */
+const listeners = new Set();
+const channels = new Map();
+const isoStamp = (x) => new Date(Number(x.seconds) * 1000 + x.nanos / 1e6).toISOString();
+const token = Buffer.from("resume").toString("base64");
+function openChannel(headers) {
+  const sid = `s${channels.size + 1}`;
+  const jwt = /Authorization:\s*Bearer ([^\r\n]+)/i.exec(headers)?.[1];
+  let claims = {};
+  try { claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url")); } catch { /* not signed in */ }
+  const ch = { sid, id: 0, queue: [], out: null, targets: new Map(), claims };
+  ch.send = (...messages) => { for (const x of messages) ch.queue.push([++ch.id, [x]]); ch.flush(); };
+  ch.flush = () => {
+    if (!ch.out || !ch.queue.length) return;
+    const text = JSON.stringify(ch.queue.splice(0));
+    ch.out.write(`${text.length}\n${text}`);
+    if (ch.once) { ch.out.end(); ch.out = null; }
+  };
+  const settled = () => ({ targetChange: { targetChangeType: "NO_CHANGE", targetIds: [], resumeToken: token, readTime: new Date().toISOString() } });
+  const state = (name, targetId) => {
+    const d = docs.get(name);
+    return d
+      ? { documentChange: { document: { name, fields: d.fields, createTime: isoStamp(d.createTime), updateTime: isoStamp(d.updateTime) }, targetIds: [targetId] } }
+      : { documentDelete: { document: name, readTime: new Date().toISOString(), removedTargetIds: [targetId] } };
+  };
+  ch.receive = (x) => {
+    if (x.removeTarget) return ch.targets.delete(x.removeTarget);
+    const { targetId, documents } = x.addTarget ?? {};
+    if (!targetId) return;
+    const name = documents?.documents?.[0] ?? "";
+    const scope = /\/signals\/([^/]+)$/.exec(name)?.[1];
+    if (!scope || ch.claims.scope !== scope) return ch.send({ targetChange: { targetChangeType: "REMOVE", targetIds: [targetId], cause: { code: 7, message: "Missing or insufficient permissions." } } });
+    ch.targets.set(targetId, name);
+    ch.send({ targetChange: { targetChangeType: "ADD", targetIds: [targetId] } }, state(name, targetId),
+      { targetChange: { targetChangeType: "CURRENT", targetIds: [targetId], resumeToken: token, readTime: new Date().toISOString() } }, settled());
+  };
+  listeners.add((name) => { for (const [id, n] of ch.targets) if (n === name) ch.send(state(name, id), settled()); });
+  channels.set(sid, ch);
+  return ch;
+}
+http.createServer((req, res) => {
+  const url = new URL(req.url, "http://x"), q = url.searchParams;
+  const cors = { "access-control-allow-origin": req.headers.origin ?? "*", "access-control-allow-credentials": "true", "access-control-allow-headers": req.headers["access-control-request-headers"] ?? "*", "access-control-expose-headers": "X-HTTP-Session-Id", "cache-control": "no-cache" };
+  if (req.method === "OPTIONS") { res.writeHead(200, cors); return res.end(); }
+  if (!url.pathname.endsWith("/Listen/channel")) { res.writeHead(404, cors); return res.end(); }
+  let body = "";
+  req.on("data", (c) => { body += c; }).on("end", () => {
+    const form = new URLSearchParams(body);
+    const messages = Array.from({ length: Number(form.get("count") ?? 0) }, (_, i) => JSON.parse(form.get(`req${i}___data__`) ?? "{}"));
+    let ch = channels.get(q.get("SID"));
+    if (req.method === "POST" && !ch) {
+      ch = openChannel(form.get("headers") ?? q.get("$httpHeaders") ?? "");
+      const hello = JSON.stringify([[0, ["c", ch.sid, "", 8, 14, 30000]]]);
+      res.writeHead(200, { ...cors, "content-type": "text/plain", "x-http-session-id": `g${ch.sid}` });
+      res.end(`${hello.length}\n${hello}`);
+      return messages.forEach(ch.receive);
+    }
+    if (!ch) { res.writeHead(400, cors); return res.end("Unknown SID"); }
+    if (q.get("TYPE") === "terminate") { ch.targets.clear(); res.writeHead(200, cors); return res.end(); }
+    if (req.method === "POST") {
+      const ack = JSON.stringify([ch.out ? 1 : 0, ch.id, 0]);
+      res.writeHead(200, { ...cors, "content-type": "text/plain" });
+      res.end(`${ack.length}\n${ack}`);
+      return messages.forEach(ch.receive);
+    }
+    res.writeHead(200, { ...cors, "content-type": "text/plain" });
+    res.flushHeaders();
+    ch.once = q.get("CI") === "1";
+    ch.out = res;
+    res.on("close", () => { if (ch.out === res) ch.out = null; });
+    ch.flush();
+  });
+}).listen(Number(process.env.LISTEN_PORT ?? 8081), "127.0.0.1");
+
 const files = new Map();
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0x82f63b78 : n >>> 1; return n >>> 0; });
 function crc32c(data) {
@@ -216,6 +298,7 @@ const storage = http.createServer((req, res) => {
     const json = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     const body = Buffer.concat(chunks);
     if (url.pathname === "/__files") return json(200, [...files.keys()]);
+    if (url.pathname === "/__signals") return json(200, Object.fromEntries([...docs].filter(([n]) => n.includes("/signals/")).map(([n, d]) => [n.split("/").at(-1), num(d.fields.count)])));
     if (req.method === "POST" && url.pathname.includes("/o")) {
       const boundary = /boundary=(?:"([^"]+)"|([^;]+))/.exec(req.headers["content-type"] ?? "");
       const mark = Buffer.from(`--${boundary[1] ?? boundary[2]}`);

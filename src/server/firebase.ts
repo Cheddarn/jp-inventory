@@ -20,7 +20,7 @@ function serviceAccount() {
   }
 }
 
-function app(): App {
+export function app(): App {
   const existing = getApps()[0];
   if (existing) return existing;
   const storageBucket = process.env.FIREBASE_STORAGE_BUCKET?.replace(/^gs:\/\//, "") || undefined;
@@ -51,6 +51,7 @@ export const col = {
   notifications: () => db().collection("notifications"),
   logs: () => db().collection("activity_logs"),
   push: () => db().collection("push_subscriptions"),
+  signals: () => db().collection("signals"),
   photos: () => db().collection("photos"),
   system: () => db().collection("system"),
 };

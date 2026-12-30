@@ -19,7 +19,7 @@ In the [Firebase console](https://console.firebase.google.com):
 5. **Project settings > General > Your apps > Web (`</>`).** Register an app and keep the config values open.
 6. **Project settings > Service accounts > Generate new private key.** This downloads a JSON file. Treat it like a password and never put it in GitHub.
 
-Production mode blocks all direct browser access. That is what this app wants, and it matches `firestore.rules` and `storage.rules`.
+Production mode blocks all direct browser access, which is what this app wants. After the first sign-in, turn on **Pengaturan > Pembaruan langsung** once: it allows signed-in staff to listen to a change counter, and nothing else.
 
 ### 2. Import into Vercel
 
@@ -67,6 +67,12 @@ The maths is in `src/lib/procurement.ts`. Changes you make on the page are for t
 
 Each person turns them on for their own device under **Notifications**. On iPhone, add the app to the Home Screen first and open it from there. The signing keys are created automatically and stay in Firestore (`system/push`), where only the server can read them.
 
+## Live updates
+
+When anyone approves, sends, receives or uses something, every open screen it concerns reloads within about a second. An Admin turns this on once under **Pengaturan > Pembaruan langsung**, which publishes `firestore.rules` to the Firebase project. Until then, screens refresh every 20 seconds.
+
+The server raises a counter in `signals/<department>` and `signals/management` after each saved change, and browsers listen to their own counter only. The counter carries no clinic data: the screens then reload through the server, with the usual permission checks. See `src/server/realtime.ts` and `src/lib/realtime.ts`.
+
 ## Languages
 
 Indonesian is the default. Anyone can switch to English on the sign-in page, in the menu or under **Profile**, and each device remembers its choice. Notifications, exports and error messages follow the reader's language. The wording lives in `src/lib/i18n-id.ts`: English on the left, Indonesian on the right. `npm test` fails if a text has no Indonesian version.
@@ -97,7 +103,7 @@ Stock goes up once, at STOCKED, by the quantity that actually arrived.
 
 ## How it is built
 
-- **Every read and write goes through the server** (`src/app/api`, logic in `src/server`). The browser only talks to Firebase to check a password. The security rules deny all direct access.
+- **Every read and write goes through the server** (`src/app/api`, logic in `src/server`). The browser only talks to Firebase to check a password and to listen to a change counter. The security rules deny everything else.
 - **Roles are read from the `users` document on every request**, so a role change or deactivation applies at once. Roles are also mirrored to Firebase custom claims.
 - **One function changes quantities** (`writeQuantity` in `src/server/inventory.ts`). It runs in a Firestore transaction with the movement record, activity log and alerts, so either all of it is saved or none.
 - **Nothing is counted twice.** Each form carries an ID that becomes the record's ID, and a request's stock addition has a fixed ID.
