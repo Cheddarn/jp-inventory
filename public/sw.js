@@ -7,7 +7,7 @@ self.addEventListener("push", (e) => {
   try { m = e.data.json(); } catch { /* shown with the defaults below */ }
   e.waitUntil((async () => {
     await self.registration.showNotification(m.title || "Jade Physio", {
-      body: m.body || "", icon: "/icon-192.png", badge: "/badge.png", tag: m.tag, renotify: Boolean(m.tag),
+      body: m.body || "", icon: "/jp-192.png", badge: "/badge.png", tag: m.tag, renotify: Boolean(m.tag),
       data: { link: typeof m.link === "string" && m.link.startsWith("/") && !m.link.startsWith("//") ? m.link : "/notifications" },
     });
     for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage("refresh");

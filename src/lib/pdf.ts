@@ -26,7 +26,7 @@ async function base64(url: string) {
 /** A page with the brand header, plus the few drawing helpers every report shares. */
 async function open(h: Heading, landscape: boolean) {
   const [{ jsPDF }, { default: autoTable }, regular, bold, logo] = await Promise.all([
-    import("jspdf"), import("jspdf-autotable"), base64("/fonts/regular.ttf"), base64("/fonts/bold.ttf"), base64("/icon-512.png"),
+    import("jspdf"), import("jspdf-autotable"), base64("/fonts/regular.ttf"), base64("/fonts/bold.ttf"), base64("/jp-print.png"),
   ]);
   const doc: jsPDF = new jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true });
   for (const [style, data] of [["normal", regular], ["bold", bold]] as const) {
