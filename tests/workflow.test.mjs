@@ -205,6 +205,15 @@ test("rejecting needs a reason and ends the request", async () => {
   assert.equal((await cleaner.ok("GET", "/api/requests?open=1")).length, 0);
 });
 
+test("a restock request doesn't need a reason", async () => {
+  const send = (extra) => physio.ok("POST", "/api/requests", { opId: randomUUID(), itemId: gel, quantityRequested: 1, photos: [], ...extra });
+  for (const extra of [{}, { reason: "" }]) {
+    const { id } = await send(extra);
+    assert.equal((await manager.ok("GET", `/api/requests/${id}`)).request.reason, "");
+    await manager.ok("POST", `/api/requests/${id}`, act("reject", { note: "Test" }));
+  }
+});
+
 test("managers can't submit requests", () =>
   manager.denied(403, "POST", "/api/requests", { opId: randomUUID(), itemId: gel, quantityRequested: 1, reason: "x", photos: [] }));
 

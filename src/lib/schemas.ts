@@ -50,7 +50,7 @@ export const movementSchema = z.discriminatedUnion("type", [stockInSchema, stock
 
 export const newRequestSchema = z.object({
   opId, itemId: id, quantityRequested: quantity, departmentId: id.optional(),
-  reason: required("A reason", 500), photos: z.array(photo).max(3),
+  reason: text(500).default(""), photos: z.array(photo).max(3),
 });
 export const transitionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), note: text(500), internalNote: text(500) }),

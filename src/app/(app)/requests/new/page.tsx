@@ -61,7 +61,7 @@ function RequestForm({ item, onChangeItem }: { item: Item; onChangeItem: () => v
       <Card className="grid gap-5 p-4 sm:p-5">
         <Field label={t("How many do you need?")} error={errors.quantityRequested}>{(p) => <QuantityInput {...p} value={quantity} onChange={setQuantity} unit={item.unit} min={1} />}</Field>
         {!isStaff && <Field label={t("For department")} hint={t("This department will confirm the delivery")} error={errors.departmentId}>{(p) => <Select {...p} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>{departments.filter((d) => item.departmentIds.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{t(d.name)}</option>)}</Select>}</Field>}
-        <Field label={t("Reason")} error={errors.reason}>{(p) => <Textarea {...p} value={reason} placeholder={t("For example: only one bottle left for this week")} onChange={(e) => setReason(e.target.value)} />}</Field>
+        <Field label={t("Reason")} optional error={errors.reason}>{(p) => <Textarea {...p} value={reason} placeholder={t("For example: only one bottle left for this week")} onChange={(e) => setReason(e.target.value)} />}</Field>
         <div className="grid gap-1.5"><span className="text-[15px] font-semibold">{t("Photos")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span></span><PhotoPicker value={photos} onChange={setPhotos} kinds={["request", "empty", "damaged"]} /></div>
       </Card>
       <Button type="submit" busy={busy}>{t("Send request")}</Button>

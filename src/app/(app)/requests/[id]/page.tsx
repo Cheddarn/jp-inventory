@@ -57,7 +57,7 @@ function View({ request: r, item }: Detail) {
           </Card>
           <Card className="grid gap-5 p-4 sm:p-5">
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted-foreground">{t(k)}</dt><dd className="nums font-medium">{v}</dd></div>)}</dl>
-            <div><h2 className="text-sm text-muted-foreground">{t("Reason")}</h2><p className="max-w-[70ch] whitespace-pre-line">{r.reason}</p></div>
+            {r.reason && <div><h2 className="text-sm text-muted-foreground">{t("Reason")}</h2><p className="max-w-[70ch] whitespace-pre-line">{r.reason}</p></div>}
             <PhotoStrip photos={r.photos} />
           </Card>
           {r.quantityReceived !== null && (
