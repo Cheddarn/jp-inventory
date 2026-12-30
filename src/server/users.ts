@@ -87,19 +87,18 @@ export async function renameSelf(actor: Actor, name: string) {
   await batch.commit();
 }
 
-export const isSetUp = async () => (await col.system().doc("setup").get()).exists;
-
 const STARTER_CATEGORIES = ["Treatment supplies", "Exercise equipment", "Cleaning products", "Consumables"];
 
-export const adminEmail = () => (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+/** The Firebase account that becomes the first Admin. A UID identifies an account but can't be used to sign in, so it isn't secret. */
+const FIRST_ADMIN_UID = process.env.ADMIN_UID?.trim() || "dDtR50iHDqRVmtBImFUMegtajoJ3";
 
 /**
- * First sign-in only: the Firebase account whose email matches ADMIN_EMAIL becomes the first
- * Admin, and the two departments are created. Anyone can register an account with the public
- * API key, so "whoever signs in first" would not be safe. Once done, ADMIN_EMAIL has no effect.
+ * First sign-in only: makes FIRST_ADMIN_UID the Admin and creates the two departments.
+ * Anyone can register an account with the public API key, so "whoever signs in first"
+ * would not be safe. Once done, the setting has no effect.
  */
 export async function claimFirstAdmin(uid: string, email: string, displayName: string, timezone: string): Promise<boolean> {
-  if (!adminEmail() || email.toLowerCase() !== adminEmail()) return false;
+  if (uid !== FIRST_ADMIN_UID) return false;
   const lock = col.system().doc("setup");
   const name = displayName.trim() || "Admin";
   const claimed = await db().runTransaction(async (tx) => {

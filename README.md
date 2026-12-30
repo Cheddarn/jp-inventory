@@ -32,15 +32,14 @@ Production mode blocks all direct browser access. That is what this app wants, a
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `projectId` |
 | `FIREBASE_SERVICE_ACCOUNT` | the whole contents of the downloaded JSON file |
 | `FIREBASE_STORAGE_BUCKET` | `storageBucket`, for example `my-project.firebasestorage.app` |
-| `ADMIN_EMAIL` | the email of the account you create in step 1 |
 
-The three `NEXT_PUBLIC_` values are meant to be public. The other three stay on the server.
+The three `NEXT_PUBLIC_` values are meant to be public. The other two stay on the server.
 
 Vercel's free Hobby plan is for non-commercial use, so check whether your clinic needs Pro.
 
 ### 3. Sign in as Admin
 
-Open your site and sign in with the account you added in Firebase. The first time, the account whose email matches `ADMIN_EMAIL` becomes the Admin, and the Physiotherapy and Cleaning Service departments are created. This happens once; after that `ADMIN_EMAIL` has no effect.
+Open your site and sign in with the account you added in Firebase. The first time, the account whose UID is set as `FIRST_ADMIN_UID` in `src/server/users.ts` becomes the Admin, and the Physiotherapy and Cleaning Service departments are created. This happens once; after that the setting has no effect. To use a different account, set `ADMIN_UID` in Vercel before the first sign-in.
 
 Next: **User Management** to add staff (not in the Firebase console, because the app needs their role), then **Inventory > Add item**. On a phone, use the browser's **Add to Home Screen** to open it like an app.
 

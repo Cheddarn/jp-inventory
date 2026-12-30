@@ -3,15 +3,13 @@ import { AuthFrame } from "@/components/auth-frame";
 import { currentActor } from "@/server/auth";
 import { getSettings } from "@/server/departments";
 import { AppError } from "@/server/errors";
-import { adminEmail, isSetUp } from "@/server/users";
 import { LoginForm } from "./form";
 
 export const dynamic = "force-dynamic";
 
 async function load() {
   try {
-    const [actor, ready, settings] = await Promise.all([currentActor(), isSetUp(), getSettings()]);
-    if (!ready && !adminEmail()) return { problem: "Server setup is incomplete: ADMIN_EMAIL is missing." };
+    const [actor, settings] = await Promise.all([currentActor(), getSettings()]);
     return { actor, clinicName: settings.clinicName };
   } catch (e) {
     console.error(e);

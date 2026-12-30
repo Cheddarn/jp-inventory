@@ -59,7 +59,10 @@ before(async () => {
   });
   await register("early@test.dev");
   assert.equal((await signIn("early@test.dev", P)).session.status, 403, "being first is not enough to become Admin");
-  await register("admin@test.dev", "Ada Admin");
+  await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-clinic/accounts", {
+    method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner" },
+    body: JSON.stringify({ localId: "test-admin-uid", email: "admin@test.dev", password: P, displayName: "Ada Admin" }),
+  });
   admin = await signIn("admin@test.dev", P);
   assert.equal(admin.session.status, 200);
   meta = await admin.ok("GET", "/api/meta");
