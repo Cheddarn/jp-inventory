@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { api, formatDate, formatNumber, refresh, useApi, usePages } from "@/lib/client";
+import { rupiah } from "@/lib/procurement";
 import { REQUEST_LABEL, type Item, type Movement, type RequestStatus } from "@/lib/types";
 
 interface Detail { item: Item; openRequests: { id: string; code: string; status: RequestStatus; departmentName: string }[] }
@@ -27,12 +28,13 @@ export default function ItemPage() {
 
 function ItemView({ item, openRequests }: Detail) {
   const router = useRouter();
-  const { isAdmin, isStaff, departmentNames, categoryName } = useMeta();
+  const { isAdmin, isStaff, isManagement, departmentNames, categoryName } = useMeta();
   const [action, setAction] = useState<StockAction | null>(null);
   const history = usePages<Movement>(`/api/movements?item=${item.id}`);
   const facts = [
     ["SKU", item.sku], [t("Category"), categoryName(item.categoryId)], [t("Department"), departmentNames(item.departmentIds)],
     [t("Location"), item.location || t("Not set")], [t("Added"), formatDate(item.createdAt)], [t("Last updated"), formatDate(item.updatedAt)],
+    ...(isManagement ? [[t("Price"), item.price != null ? rupiah(item.price) : t("Not set")], [t("Supplier"), item.supplier || t("Not set")]] : []),
   ];
   return (
     <>

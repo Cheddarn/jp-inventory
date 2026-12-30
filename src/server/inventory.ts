@@ -7,7 +7,7 @@ import {
   allowsDecimals, isManagement, isStaff, round2, stockStatus, type Item, type Movement, type MovementType,
 } from "@/lib/types";
 import type { Actor } from "./auth";
-import { listCategories, listDepartments, departmentName } from "./departments";
+import { listCategories, listDepartments } from "./departments";
 import { AppError, forbidden, invalid, notFound } from "./errors";
 import { col, db, iso, now } from "./firebase";
 import { addLog } from "./logs";
@@ -32,6 +32,10 @@ export function toMovement(id: string, d: DocumentData): Movement {
   };
 }
 
+/** Prices and suppliers are for the people who buy, so departments never receive them. */
+const withCost = (actor: Actor, item: Item, d: DocumentData): Item =>
+  isManagement(actor.role) ? { ...item, price: d.price ?? null, supplier: d.supplier ?? "" } : item;
+
 export const canSee = (actor: Actor, departmentIds: string[]) =>
   isManagement(actor.role) || (actor.departmentId !== null && departmentIds.includes(actor.departmentId));
 
@@ -42,7 +46,7 @@ export function checkAmount(unit: string, n: number, field: string) {
 
 export async function listItems(actor: Actor): Promise<Item[]> {
   const q = isManagement(actor.role) ? col.items() : col.items().where("departmentIds", "array-contains", actor.departmentId);
-  return (await q.get()).docs.map((d) => toItem(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name));
+  return (await q.get()).docs.map((d) => withCost(actor, toItem(d.id, d.data()), d.data())).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function getItem(actor: Actor, id: string) {
@@ -52,7 +56,7 @@ export async function getItem(actor: Actor, id: string) {
   if (!canSee(actor, item.departmentIds)) throw forbidden("This item belongs to another department.");
   const open = await col.requests().where("itemId", "==", id).where("open", "==", true).get();
   return {
-    item,
+    item: withCost(actor, item, doc.data()!),
     openRequests: open.docs
       .filter((d) => canSee(actor, [d.get("departmentId")]))
       .map((d) => ({ id: d.id, code: d.get("code") as string, status: d.get("status") as string, departmentName: d.get("departmentName") as string })),
@@ -103,19 +107,39 @@ export function writeQuantity(
   notifyIfLower(tx, recipients, item, item, { quantity: c.newQuantity, minStock: item.minStock });
 }
 
+/** PHY-0001, PHY-0002 and so on, one series per department. Items shared by several departments use SHR. */
+async function nextSku(tx: Transaction, prefix: string) {
+  const counterRef = col.system().doc("sku_counter");
+  const counters = (await tx.get(counterRef)).data() ?? {};
+  let n = (counters[prefix] as number | undefined) ?? 0;
+  for (;;) {
+    n++;
+    const sku = `${prefix}-${String(n).padStart(4, "0")}`;
+    // Someone may have typed this code by hand earlier, so skip any that is taken.
+    if ((await tx.get(col.items().where("skuKey", "==", sku.toLowerCase()).limit(1))).empty) {
+      return { sku, save: () => tx.set(counterRef, { ...counters, [prefix]: n }) };
+    }
+  }
+}
+const skuPrefix = (d: { code: string; name: string } | undefined) => (d?.code || d?.name.replace(/[^A-Za-z]/g, "").slice(0, 3) || "ITM").toUpperCase();
+
 export async function createItem(actor: Actor, input: z.infer<typeof newItemSchema>) {
-  const { opId, quantity, ...data } = input;
-  checkAmount(data.unit, quantity, "quantity");
-  checkAmount(data.unit, data.minStock, "minStock");
-  await checkReferences(data);
+  const { opId, quantity, ...rest } = input;
+  checkAmount(rest.unit, quantity, "quantity");
+  checkAmount(rest.unit, rest.minStock, "minStock");
+  await checkReferences(rest);
   const ref = col.items().doc(opId);
-  const deptName = await departmentName(data.departmentIds[0]);
+  const first = (await listDepartments()).find((d) => d.id === rest.departmentIds[0]);
+  const deptName = first?.name ?? "";
   await db().runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return;
-    await checkSku(tx, data.sku, null);
+    const automatic = rest.sku ? null : await nextSku(tx, rest.departmentIds.length > 1 ? "SHR" : skuPrefix(first));
+    const data = { ...rest, sku: automatic?.sku ?? rest.sku };
+    if (!automatic) await checkSku(tx, data.sku, null);
     const photos = data.photoId ? [{ id: data.photoId, kind: "product" as const }] : [];
     await checkPhotos(tx, actor, photos, ["product"]);
     const at = now();
+    automatic?.save();
     tx.create(ref, { ...data, skuKey: data.sku.toLowerCase(), quantity, createdAt: at, updatedAt: at, createdBy: actor.id });
     attachPhotos(tx, photos, data.departmentIds);
     if (quantity > 0) {

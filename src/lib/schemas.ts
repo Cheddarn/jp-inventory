@@ -28,10 +28,13 @@ export const itemSchema = z.object({
   unit: z.enum(UNITS),
   departmentIds: z.array(id).min(1, "Choose at least one department").max(20),
   location: text(120),
+  price: z.number({ error: "Enter a number" }).int("Use a whole number of rupiah").min(0, "This can't be negative").max(1_000_000_000, "That number is too large").nullable().default(null),
+  supplier: text(80).default(""),
   photoId: id.nullable(),
 });
 export const minimumSchema = z.object({ minStock: level });
-export const newItemSchema = itemSchema.extend({ quantity: level, opId });
+/** A new item may leave the SKU out: the server then gives it the next one for its department. */
+export const newItemSchema = itemSchema.extend({ quantity: level, opId, sku: z.union([z.literal(""), itemSchema.shape.sku]).default("") });
 
 export const stockInSchema = z.object({
   type: z.literal("STOCK_IN"), opId, itemId: id, quantity, departmentId: id.optional(), transactionDate: day, notes: text(500),

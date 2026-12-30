@@ -97,6 +97,9 @@ export interface Item {
   unit: Unit;
   departmentIds: string[];
   location: string;
+  /** Buying details. Only sent to Admin and Manager. */
+  price?: number | null;
+  supplier?: string;
   photoId: string | null;
   status: StockStatus;
   createdAt: string;
@@ -207,3 +210,16 @@ export interface Report {
   chart: { title: string; unit: string; data: { name: string; value: number }[] } | null;
   truncated: boolean;
 }
+
+/** One line of the purchase plan. */
+export interface PlanItem {
+  id: string; name: string; sku: string; photoId: string | null; unit: string; departmentIds: string[]; supplier: string; price: number | null;
+  quantity: number; minStock: number; status: StockStatus;
+  /** Used in the last 30 days, and the daily average that comes from it. */
+  used: number; perDay: number;
+  /** Asked for by departments and not sent yet. */
+  requested: number;
+  /** Sent but not in stock yet. */
+  incoming: number;
+}
+export interface Plan { items: PlanItem[]; truncated: boolean }

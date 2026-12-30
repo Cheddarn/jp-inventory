@@ -48,6 +48,13 @@ const ITEMS: Spec[] = [
   ["Garbage bags", "CL-BAG-60", S, [CL], "Packs", 6, 5, 1, "Utility room, shelf 2", "bag", "60 liters, 20 per pack."],
   ["Mop heads", "CL-MOP-01", K, [CL], "Pieces", 4, 0, 1, "Utility room, hooks", "mop", "Microfiber replacement head."],
 ];
+const MEDICAL = "Contoh Medis Jaya", CLEAN = "Contoh Bersih Sentosa", SPORT = "Contoh Sport Rehab";
+/** Made-up suppliers and prices in rupiah, so the purchase plan has a total. */
+const BUYING: Record<string, [string, number]> = {
+  "PT-GEL-250": [MEDICAL, 35_000], "PT-TAPE-05": [MEDICAL, 45_000], "PT-PAD-04": [MEDICAL, 60_000], "PT-BAND-SET": [SPORT, 120_000], "PT-MAT-10": [SPORT, 185_000], "PT-ROLL-45": [SPORT, 150_000],
+  "PT-BALL-65": [SPORT, 165_000], "PT-ICE-01": [MEDICAL, 28_000], "PT-KIT-01": [MEDICAL, 95_000], "SH-TOWEL-50": [CLEAN, 22_000], "SH-GLOVE-M": [MEDICAL, 75_000], "CL-DIS-5L": [CLEAN, 30_000],
+  "CL-SOAP-500": [CLEAN, 25_000], "CL-FLOOR-4L": [CLEAN, 18_000], "CL-BAG-60": [CLEAN, 24_000], "CL-MOP-01": [CLEAN, 32_000],
+};
 /** item, status, who asked, quantity asked, quantity received, days ago, reason, manager's note or reason */
 const REQUESTS: [string, RequestStatus, Person, number, number, number, string, string][] = [
   ["PT-GEL-250", "STOCKED", "rizky", 12, 10, 19, "Two ultrasound days this week", "Supplier was short, 2 to follow"],
@@ -177,7 +184,7 @@ async function build(actor: Actor, lang: Lang) {
     const name = say(english), location = say(place), description = say(about);
     const itemId = randomUUID(), photoId = photoIds[index];
     const created = at(30 + rand());
-    add(col.items().doc(itemId), { name, sku, skuKey: sku.toLowerCase(), categoryId: categoryIds.get(category), description, quantity, minStock, unit, departmentIds, location, photoId, createdAt: created, updatedAt: at(rand()), createdBy: actor.id });
+    add(col.items().doc(itemId), { name, sku, skuKey: sku.toLowerCase(), categoryId: categoryIds.get(category), description, quantity, minStock, unit, departmentIds, location, photoId, supplier: BUYING[sku][0], price: BUYING[sku][1], createdAt: created, updatedAt: at(rand()), createdBy: actor.id });
     if (photoId) add(col.photos().doc(photoId), { kind: "product", uploadedBy: actor.id, departmentIds, attached: true, createdAt: created });
     log("admin", "item.created", itemId, m("Added {name} ({sku})", { name, sku }), created);
 

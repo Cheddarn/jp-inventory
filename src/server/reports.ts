@@ -40,7 +40,7 @@ export function addDays(day: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-const movementsBetween = (from: string, to: string, departmentId?: string | null) =>
+export const movementsBetween = (from: string, to: string, departmentId?: string | null) =>
   allInRange({
     collection: col.movements(), key: departmentId ? "departmentKey" : "sortKey",
     prefix: departmentId ? `${departmentId}_` : "", from, to, map: toMovement,

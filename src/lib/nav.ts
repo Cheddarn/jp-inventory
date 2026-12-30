@@ -1,6 +1,6 @@
 import {
   Activity, ArrowLeftRight, Bell, Boxes, Building2, ChartColumn, CircleUser, ClipboardList, Gauge, House, PackageCheck, PackageMinus,
-  PackagePlus, Settings, Tags, TriangleAlert, Truck, Users, type LucideIcon,
+  PackagePlus, Settings, ShoppingCart, Tags, TriangleAlert, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { isStaff, type Role } from "./types";
 
@@ -10,6 +10,7 @@ const inventory: NavItem = { href: "/inventory", label: "Inventory", icon: Boxes
 const requests: NavItem = { href: "/requests", label: "Restock Requests", short: "Requests", icon: ClipboardList };
 const movements: NavItem = { href: "/movements", label: "Stock Movements", icon: ArrowLeftRight };
 const reports: NavItem = { href: "/reports", label: "Reports", icon: ChartColumn };
+const procurement: NavItem = { href: "/procurement", label: "Purchase Plan", icon: ShoppingCart };
 const notifications: NavItem = { href: "/notifications", label: "Notifications", icon: Bell };
 const profile: NavItem = { href: "/profile", label: "Profile", icon: CircleUser };
 const lowStock: NavItem = { href: "/low-stock", label: "Low Stock", icon: TriangleAlert };
@@ -24,7 +25,7 @@ const staff: NavItem[] = [
 ];
 export const NAV: Record<Role, NavItem[]> = {
   admin: [
-    home, inventory, requests, movements, reports, notifications,
+    home, inventory, requests, procurement, movements, reports, notifications,
     { href: "/departments", label: "Departments", icon: Building2, group: "Master data" },
     { href: "/categories", label: "Categories", icon: Tags, group: "Master data" },
     { href: "/minimums", label: "Minimum Stock", icon: Gauge, group: "Master data" },
@@ -34,7 +35,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   manager: [
     home, inventory, lowStock, requests, { href: "/deliveries", label: "Sending / Deliveries", short: "Deliveries", icon: Truck },
-    movements, reports, notifications, profile,
+    procurement, movements, reports, notifications, profile,
   ],
   physiotherapist: staff,
   cleaning: staff,

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
 import { formatDate, formatDateTime, formatNumber, today, useApi } from "@/lib/client";
+import { downloadCsv } from "@/lib/csv";
 import { REPORT_LABEL, REPORT_TYPES, stockStatus, type Report, type ReportType } from "@/lib/types";
 
 const DATED: ReportType[] = ["movements", "usage", "requests", "activity"];
@@ -19,18 +20,7 @@ const PAGE = 50;
 const stockRows = (r: Report) => r.rows.map((x) => ({ name: String(x.name), sku: String(x.sku), category: String(x.category), department: String(x.department), quantity: Number(x.quantity), minStock: Number(x.min), unit: String(x.unit), location: String(x.location) }));
 const daysAgo = (n: number) => new Intl.DateTimeFormat("en-CA").format(new Date(Date.now() - n * 86_400_000));
 
-function exportCsv(r: Report, name: string) {
-  const cell = (v: string | number) => {
-    // A leading = + - @ in text would run as a formula when the file is opened in Excel.
-    const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-  };
-  const lines = [r.columns.map((c) => cell(c.label)), ...r.rows.map((row) => r.columns.map((c) => cell(row[c.key] ?? "")))];
-  const url = URL.createObjectURL(new Blob(["\ufeff" + lines.map((l) => l.join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.csv` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
+const exportCsv = (r: Report, name: string) => downloadCsv(name, r.columns.map((c) => c.label), r.rows.map((row) => r.columns.map((c) => row[c.key] ?? "")));
 
 export default function ReportsPage() {
   const { me, isAdmin, departments, categories, settings } = useMeta();

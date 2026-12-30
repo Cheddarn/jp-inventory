@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { before, test } from "node:test";
 import sharp from "sharp";
+import { daysLeft, targetStock, toBuy } from "../src/lib/procurement.ts";
 import { collectKeys } from "./support/i18n-keys.mjs";
 
 const APP = "http://localhost:3100";
@@ -449,6 +450,43 @@ test("each person reads messages in their own language, Indonesian by default", 
   const report = (await as(admin, "id", `/api/reports?type=inventory&from=${day}&to=${day}`)).data;
   assert.equal(report.columns[0].label, "Produk");
   assert.ok(report.rows.some((x) => x.status === "Menipis" && x.unit === "Kotak"));
+});
+
+test("the purchase plan counts usage, requests and deliveries, and prices stay with management", async () => {
+  const id = await makeItem({ name: "Kinesio strips", quantity: 40, minStock: 10, unit: "Packs", price: 25000, supplier: "Medis" });
+  const line = async () => (await admin.ok("GET", "/api/procurement")).items.find((i) => i.id === id);
+  await physio.ok("POST", "/api/movements", use(id, 21));
+  await physio.ok("POST", "/api/movements", use(id, 7));
+  let i = await line();
+  assert.deepEqual([i.quantity, i.used, i.perDay, i.price, i.supplier, i.requested, i.incoming], [12, 28, 4, 25000, "Medis", 0, 0], "a new item is averaged over a week, not a day");
+  assert.equal(targetStock(i, 28), 10 + 4 * 28);
+  assert.equal(toBuy(i, 28), 110);
+  assert.equal(daysLeft(i), 3);
+  const { id: rid } = await request(physio, id, 200);
+  i = await line();
+  assert.deepEqual([i.requested, toBuy(i, 28)], [200, 200], "never less than departments asked for");
+  await admin.ok("POST", `/api/requests/${rid}`, act("approve"));
+  await admin.ok("POST", `/api/requests/${rid}`, act("send"));
+  i = await line();
+  assert.deepEqual([i.requested, i.incoming, toBuy(i, 28)], [0, 200, 0], "goods on the way are not bought twice");
+  assert.equal(toBuy({ ...i, incoming: 0, quantity: 30, used: 0, perDay: 0 }, 28), 0, "unused and not low: don't buy");
+  assert.equal(toBuy({ ...i, incoming: 0, quantity: 4, used: 0, perDay: 0 }, 28), 16, "unused but low: back to twice the minimum");
+  await physio.denied(403, "GET", "/api/procurement");
+  const seen = (await physio.ok("GET", `/api/items/${id}`)).item;
+  assert.ok(!("price" in seen) && !("supplier" in seen));
+  assert.ok((await physio.ok("GET", "/api/items")).every((x) => !("price" in x)));
+  assert.equal((await admin.ok("GET", `/api/items/${id}`)).item.price, 25000);
+});
+
+test("SKUs are generated per department, skip codes in use, and never repeat", async () => {
+  const make = async (over) => (await admin.ok("GET", `/api/items/${await makeItem({ name: "Auto", sku: "", ...over })}`)).item.sku;
+  assert.equal(await make({}), "PHY-0001");
+  await makeItem({ name: "By hand", sku: "phy-0002" });
+  assert.equal(await make({}), "PHY-0003");
+  assert.equal(await make({ departmentIds: ["cleaning"] }), "CLN-0001");
+  assert.equal(await make({ departmentIds: ["physiotherapy", "cleaning"] }), "SHR-0001");
+  const together = await Promise.all(Array.from({ length: 4 }, () => make({ departmentIds: ["cleaning"] })));
+  assert.deepEqual(together.sort(), ["CLN-0002", "CLN-0003", "CLN-0004", "CLN-0005"]);
 });
 
 test("everyone in a department shares its stock and can confirm each other's deliveries", async () => {

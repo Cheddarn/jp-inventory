@@ -49,6 +49,20 @@ Every push to `main` redeploys automatically. After changing an environment vari
 
 **Settings > Load demo data** adds 16 items with a month of history, restock requests at every step, and five staff accounts with a random password that is shown once. **Remove demo data** takes it all out again and leaves your own records alone.
 
+## SKUs
+
+New items get their SKU automatically: the department's code and the next number, such as `PHY-0001`. Items shared by several departments start with `SHR`. An Admin can still change it when editing an item.
+
+## Purchase plan
+
+**Rencana Pembelian** (Admin and Manager) suggests how much to buy, as a list you can adjust and export to PDF or CSV.
+
+- Target = the item's minimum + average daily use over the last 30 days x the period you choose (2, 4 or 8 weeks). An item with no recorded use is topped up to twice its minimum, and only once it is low.
+- To buy = target - stock - goods already on the way, but never less than departments have asked for.
+- Price and supplier are optional details on each item. Departments can't see them.
+
+The maths is in `src/lib/procurement.ts`. Changes you make on the page are for that export only and aren't saved.
+
 ## Push notifications
 
 Each person turns them on for their own device under **Notifications**. On iPhone, add the app to the Home Screen first and open it from there. The signing keys are created automatically and stay in Firestore (`system/push`), where only the server can read them.

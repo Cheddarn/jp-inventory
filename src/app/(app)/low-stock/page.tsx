@@ -1,6 +1,6 @@
 "use client";
 import { t } from "@/lib/i18n";
-import { BellRing, CircleCheck } from "lucide-react";
+import { BellRing, CircleCheck, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Chips, Empty, Loaded, PageHeader } from "@/components/common";
@@ -23,7 +23,7 @@ export default function LowStockPage() {
   const count = (s: string) => low?.filter((i) => i.status === s).length ?? 0;
   return (
     <>
-      <PageHeader title={t("Low Stock")} description={t("Items at or below their minimum level, most urgent first")} />
+      <PageHeader title={t("Low Stock")} description={t("Items at or below their minimum level, most urgent first")} action={isManagement && <Button asChild><Link href="/procurement"><ShoppingCart />{t("Purchase Plan")}</Link></Button>} />
       <div className="mb-4"><Chips label={t("Stock status")} value={show} onChange={setShow} options={[{ value: "all", label: "All", count: low?.length ?? 0 }, { value: "OUT_OF_STOCK", label: "Out of stock", count: count("OUT_OF_STOCK") }, { value: "LOW_STOCK", label: "Low stock", count: count("LOW_STOCK") }]} /></div>
       <Card>
         <Loaded data={rows} error={items.error} retry={items.mutate} empty={<Empty icon={CircleCheck} title={t("Nothing to restock")}>{t("Every item here is above its minimum.")}</Empty>}>

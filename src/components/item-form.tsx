@@ -1,9 +1,11 @@
 "use client";
 import { t } from "@/lib/i18n";
+import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, refresh, useSubmit } from "@/lib/client";
+import { rupiah } from "@/lib/procurement";
 import { itemSchema, newItemSchema } from "@/lib/schemas";
 import { UNITS, type Item } from "@/lib/types";
 import { useMeta } from "./meta";
@@ -18,7 +20,7 @@ export function ItemForm({ item }: { item?: Item }) {
   const [opId] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({
     name: item?.name ?? "", sku: item?.sku ?? "", categoryId: item?.categoryId ?? "", description: item?.description ?? "",
-    unit: item?.unit ?? "Pieces", location: item?.location ?? "", departmentIds: item?.departmentIds ?? ([] as string[]),
+    unit: item?.unit ?? "Pieces", location: item?.location ?? "", supplier: item?.supplier ?? "", price: item?.price != null ? String(item.price) : "", departmentIds: item?.departmentIds ?? ([] as string[]),
     minStock: item ? String(item.minStock) : "", quantity: "0", photoId: item?.photoId ?? null,
   });
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
@@ -30,7 +32,7 @@ export function ItemForm({ item }: { item?: Item }) {
     <form noValidate className="grid gap-5 lg:grid-cols-[1fr_20rem] lg:items-start" onSubmit={async (e) => {
       e.preventDefault();
       const { quantity, ...rest } = f;
-      const data = { ...rest, minStock: toNumber(f.minStock) };
+      const data = { ...rest, minStock: toNumber(f.minStock), price: f.price.trim() ? Number(f.price) : null };
       const withPhoto = async <T extends { photoId: string | null }>(d: T) => ({ ...d, photoId: photo ? (await uploadAll([photo]))[0].id : d.photoId });
       let id = item?.id;
       const ok = item
@@ -44,7 +46,9 @@ export function ItemForm({ item }: { item?: Item }) {
     }}>
       <Card className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
         <Field label={t("Product name")} error={errors.name} className="sm:col-span-2">{(p) => <Input {...p} value={f.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
-        <Field label={t("SKU / item code")} error={errors.sku}>{(p) => <Input {...p} value={f.sku} autoCapitalize="characters" onChange={(e) => set({ sku: e.target.value })} />}</Field>
+        {item
+          ? <Field label={t("SKU / item code")} error={errors.sku}>{(p) => <Input {...p} value={f.sku} autoCapitalize="characters" onChange={(e) => set({ sku: e.target.value })} />}</Field>
+          : <div className="grid content-start gap-1.5"><span className="text-[15px] font-medium">{t("SKU / item code")}</span><p className="flex h-12 items-center gap-2 rounded-xl bg-primary-soft px-4 text-primary md:h-11"><Sparkles className="size-4" aria-hidden />{t("Created automatically")}</p></div>}
         <Field label={t("Category")} error={errors.categoryId}>{(p) => <Select {...p} value={f.categoryId} onChange={(e) => set({ categoryId: e.target.value })}><option value="">{t("Choose…")}</option>{categories.map((c) => <option key={c.id} value={c.id}>{t(c.name)}</option>)}</Select>}</Field>
         <fieldset className="grid gap-1.5 sm:col-span-2">
           <legend className="mb-1.5 text-[15px] font-semibold">{t("Departments that use it")}</legend>
@@ -59,6 +63,8 @@ export function ItemForm({ item }: { item?: Item }) {
         </fieldset>
         <Field label={t("Unit")} error={errors.unit}>{(p) => <Select {...p} value={f.unit} onChange={(e) => set({ unit: e.target.value as Item["unit"] })}>{UNITS.map((u) => <option key={u} value={u}>{t(u)}</option>)}</Select>}</Field>
         <Field label={t("Storage location")} optional error={errors.location}>{(p) => <Input {...p} value={f.location} placeholder={t("Cabinet A, shelf 2")} onChange={(e) => set({ location: e.target.value })} />}</Field>
+        <Field label={t("Price per unit (Rp)")} optional error={errors.price} hint={f.price ? rupiah(Number(f.price)) : t("Used to estimate the cost in the purchase plan")}>{(p) => <Input {...p} inputMode="numeric" value={f.price} onChange={(e) => set({ price: e.target.value.replace(/\D/g, "") })} />}</Field>
+        <Field label={t("Supplier")} optional error={errors.supplier}>{(p) => <Input {...p} value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} />}</Field>
         {!item && <Field label={t("Quantity in stock now")} error={errors.quantity}>{(p) => <QuantityInput {...p} value={f.quantity} onChange={(quantity) => set({ quantity })} unit={f.unit} />}</Field>}
         <Field label={t("Minimum stock level")} error={errors.minStock} hint={t("Set this for each item. At or below it, the item counts as low and alerts go out.")}>{(p) => <QuantityInput {...p} value={f.minStock} onChange={(minStock) => set({ minStock })} unit={f.unit} />}</Field>
         <Field label={t("Description")} optional error={errors.description} className="sm:col-span-2">{(p) => <Textarea {...p} value={f.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
