@@ -55,7 +55,7 @@ New items get their SKU automatically: the department's code and the next number
 
 ## Purchase plan
 
-**Rencana Pembelian** (Admin and Manager) suggests how much to buy, as a list you can adjust and export to PDF or CSV.
+**Rencana Pembelian** (Admin and Manager) suggests how much to buy, as a shopping list grouped by department. **Ekspor PDF** gives a one-look list: item and amount. A second PDF with stock, usage, suppliers, costs and signature lines is under **Ekspor lainnya**, next to CSV.
 
 - Target = the item's minimum + average daily use over the last 30 days x the period you choose (2, 4 or 8 weeks). An item with no recorded use is topped up to twice its minimum, and only once it is low.
 - To buy = target - stock - goods already on the way, but never less than departments have asked for.

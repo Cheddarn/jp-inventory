@@ -178,6 +178,43 @@ export async function reportPdf(h: Heading, r: Report) {
 
 export interface PlanLine { item: PlanItem; buy: number }
 
+export interface ShoppingGroup { title: string; lines: PlanLine[] }
+
+/** The list to take shopping: a box to tick, the item, and how much to buy. Nothing else competes with those. */
+export async function shoppingListPdf(h: Heading, groups: ShoppingGroup[]) {
+  const p = await open(h, false);
+  const { doc, W, H, state, text } = p;
+  const nameAt = M + 11, nameWidth = W - M * 2 - 11 - 48;
+  const total = groups.reduce((n, g) => n + g.lines.length, 0);
+  text(total === 1 ? t("1 item to buy") : t("{n} items to buy", { n: total }), M, state.y + 1, { size: 14, bold: true });
+  state.y += 13;
+  const heading = (title: string) => {
+    doc.setFillColor("#e4f2e6").roundedRect(M, state.y - 5.6, W - M * 2, 9, 2, 2, "F");
+    text(title, M + 3, state.y + 0.4, { size: 11, bold: true, color: BRAND });
+    text(t("To buy"), W - M - 3, state.y + 0.4, { size: 9.5, bold: true, color: BRAND, align: "right" });
+    state.y += 10.5;
+  };
+  for (const g of groups) {
+    if (state.y + 24 > H - FOOT) { doc.addPage(); state.y = 20; }
+    heading(g.title);
+    for (const { item, buy } of g.lines) {
+      doc.setFont("Jakarta", "bold").setFontSize(12);
+      const name = doc.splitTextToSize(item.name, nameWidth) as string[];
+      const height = name.length * 5 + 6;
+      if (state.y + height > H - FOOT) { doc.addPage(); state.y = 20; heading(g.title); }
+      doc.setDrawColor("#8fa597").setLineWidth(0.35).roundedRect(M + 2, state.y - 3.2, 5, 5, 1, 1, "S");
+      name.forEach((l, k) => text(l, nameAt, state.y + 0.6 + k * 5, { size: 12, bold: true }));
+      text(t("Stock now: {a}", { a: amountIn(lang(), item.quantity, item.unit) }), nameAt, state.y + 0.6 + name.length * 5 - 0.4, { size: 8.5, color: SOFT });
+      text(amountIn(lang(), buy, item.unit), W - M - 3, state.y + 1.4, { size: 15, bold: true, color: BRAND, align: "right" });
+      state.y += height - 4;
+      doc.setDrawColor(LINE).setLineWidth(0.2).line(M, state.y, W - M, state.y);
+      state.y += 6;
+    }
+    state.y += 3.5;
+  }
+  p.finish();
+}
+
 /** A shopping list grouped by supplier, with what each amount is based on, and room to sign. */
 export async function procurementPdf(h: Heading, lines: PlanLine[], cover: number) {
   const p = await open(h, false);
