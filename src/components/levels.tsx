@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { formatNumber } from "@/lib/client";
 import { STOCK_LABEL, type StockStatus } from "@/lib/types";
@@ -10,8 +11,8 @@ export const FILL: Record<StockStatus, string> = { IN_STOCK: "bg-ok-fill", LOW_S
 
 export const Legend = ({ className }: { className?: string }) => (
   <div className={cn("flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted-foreground", className)}>
-    {(Object.keys(FILL) as StockStatus[]).map((s) => <span key={s} className="flex items-center gap-2"><span className={cn("size-3 rounded-[3px]", FILL[s])} />{STOCK_LABEL[s]}</span>)}
-    <span className="flex items-center gap-2"><span className="h-3.5 w-[3px] rounded-full bg-foreground" />Minimum</span>
+    {(Object.keys(FILL) as StockStatus[]).map((s) => <span key={s} className="flex items-center gap-2"><span className={cn("size-3 rounded-[3px]", FILL[s])} />{t(STOCK_LABEL[s])}</span>)}
+    <span className="flex items-center gap-2"><span className="h-3.5 w-[3px] rounded-full bg-foreground" />{t("Minimum")}</span>
   </div>
 );
 
@@ -32,13 +33,13 @@ export function StockLevels({ rows }: { rows: Level[] }) {
                   <div className={cn("h-full rounded-full", FILL[r.status])} style={{ width: `${width * 100}%` }} />
                   <span className="absolute -top-1 -bottom-1 w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ left: `${100 / LEVEL_CAP}%` }} />
                 </div>
-                <span className="nums text-right text-sm text-muted-foreground"><strong className="text-[15px] text-foreground">{formatNumber(r.quantity)}</strong> of min. {formatNumber(r.minStock)} {r.unit.toLowerCase()}</span>
+                <span className="nums text-right text-sm text-muted-foreground"><strong className="text-[15px] text-foreground">{formatNumber(r.quantity)}</strong> {t("of min. {a}", { a: `${formatNumber(r.minStock)} ${t(r.unit).toLowerCase()}` })}</span>
               </li>
             );
           })}
         </ul>
       </div>
-      <figcaption className="mt-4 text-sm text-muted-foreground">Lowest first, compared with each item&apos;s minimum. A full bar means {LEVEL_CAP} times the minimum or more.</figcaption>
+      <figcaption className="mt-4 text-sm text-muted-foreground">{t("Lowest first, compared with each item's minimum. A full bar means {n} times the minimum or more.", { n: LEVEL_CAP })}</figcaption>
     </figure>
   );
 }

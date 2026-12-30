@@ -1,4 +1,5 @@
 import "server-only";
+import { localeOf, translate, type Lang } from "@/lib/i18n";
 import {
   isManagement, isStaff, MOVEMENT_LABEL, REQUEST_LABEL, REQUEST_STATUSES, ROLE_LABEL, round2, STOCK_LABEL,
   type Item, type Movement, type Report, type ReportType,
@@ -16,8 +17,8 @@ import { listUsers } from "./users";
 const CAP = 5000;
 
 export const dayIn = (tz: string, at: Date | string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(at));
-const stampIn = (tz: string, at: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
+const stampIn = (tz: string, at: string, l: Lang) =>
+  new Intl.DateTimeFormat(localeOf(l), { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
 
 /** The UTC instant at which a calendar day begins in the clinic's time zone. */
 export function startOfDay(day: string, tz: string): string {
@@ -55,12 +56,18 @@ const tally = <T>(rows: T[], key: (r: T) => string, value: (r: T) => number = ()
 
 export interface ReportQuery { type: ReportType; from: string; to: string; departmentId?: string; categoryId?: string }
 
-export async function buildReport(actor: Actor, q: ReportQuery): Promise<Report> {
+export async function buildReport(actor: Actor, q: ReportQuery, l: Lang): Promise<Report> {
+  const t = (s: string) => translate(l, s);
+  const labelled = (r: Report): Report => ({ ...r, columns: r.columns.map((c) => ({ ...c, label: t(c.label) })), chart: r.chart && { ...r.chart, title: t(r.chart.title), unit: t(r.chart.unit) } });
+  return labelled(await reportRows(actor, q, l, t));
+}
+
+async function reportRows(actor: Actor, q: ReportQuery, l: Lang, t: (s: string) => string): Promise<Report> {
   if (!isManagement(actor.role)) throw forbidden();
   if (q.type === "activity" && actor.role !== "admin") throw forbidden("Only an Admin can see user activity.");
   const [departments, categories, items, { timezone: tz }] = await Promise.all([listDepartments(), listCategories(), listItems(actor), getSettings()]);
-  const dept = (id: string) => departments.find((d) => d.id === id)?.name ?? "";
-  const cat = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
+  const dept = (id: string) => t(departments.find((d) => d.id === id)?.name ?? "");
+  const cat = (id: string) => t(categories.find((c) => c.id === id)?.name ?? "");
   const from = startOfDay(q.from, tz);
   const to = startOfDay(addDays(q.to, 1), tz);
   const inScope = (i: Item) =>
@@ -83,11 +90,11 @@ export async function buildReport(actor: Actor, q: ReportQuery): Promise<Report>
       ];
       const row = (i: Item, department: string) => ({
         name: i.name, sku: i.sku, category: cat(i.categoryId), department, quantity: i.quantity, min: i.minStock,
-        unit: i.unit, status: STOCK_LABEL[i.status], location: i.location,
+        unit: t(i.unit), status: t(STOCK_LABEL[i.status]), location: i.location,
       });
       if (q.type === "department") {
         const shown = departments.filter((d) => !q.departmentId || d.id === q.departmentId);
-        const perDept = shown.flatMap((d) => rows.filter((i) => i.departmentIds.includes(d.id)).map((i) => row(i, d.name)));
+        const perDept = shown.flatMap((d) => rows.filter((i) => i.departmentIds.includes(d.id)).map((i) => row(i, t(d.name))));
         return {
           ...base, columns: [columns[3], ...columns.filter((c) => c.key !== "department")], rows: perDept,
           chart: { title: "Items per department", unit: "items", data: top(tally(perDept, (r) => r.department)) },
@@ -114,8 +121,8 @@ export async function buildReport(actor: Actor, q: ReportQuery): Promise<Report>
             { key: "department", label: "Department" }, { key: "notes", label: "Notes" },
           ],
           rows: rows.map((m) => ({
-            at: stampIn(tz, m.createdAt), item: m.itemName, type: MOVEMENT_LABEL[m.type], previous: m.previousQuantity, change: m.change,
-            next: m.newQuantity, unit: m.unit, user: m.userName, department: m.departmentName, notes: m.notes,
+            at: stampIn(tz, m.createdAt, l), item: m.itemName, type: t(MOVEMENT_LABEL[m.type]), previous: m.previousQuantity, change: m.change,
+            next: m.newQuantity, unit: t(m.unit), user: m.userName, department: t(m.departmentName), notes: t(m.notes),
           })),
           chart: rows.length ? { title: "Transactions per day", unit: "transactions", data: [...tally(rows, (m) => dayIn(tz, m.createdAt))].map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name)).slice(-31) } : null,
         };
@@ -135,7 +142,7 @@ export async function buildReport(actor: Actor, q: ReportQuery): Promise<Report>
           { key: "item", label: "Product" }, { key: "department", label: "Department" }, { key: "used", label: "Quantity used", numeric: true },
           { key: "unit", label: "Unit" }, { key: "times", label: "Times recorded", numeric: true },
         ],
-        rows: usage.map((g) => ({ item: g.m.itemName, department: g.m.departmentName, used: g.used, unit: g.m.unit, times: g.times })),
+        rows: usage.map((g) => ({ item: g.m.itemName, department: t(g.m.departmentName), used: g.used, unit: t(g.m.unit), times: g.times })),
         // Counts, not quantities: adding boxes to liters would mean nothing.
         chart: usage.length ? { title: "Most used items, by times recorded", unit: "times", data: top(tally(usage, (g) => g.m.itemName, (g) => g.times)) } : null,
       };
@@ -156,24 +163,24 @@ export async function buildReport(actor: Actor, q: ReportQuery): Promise<Report>
           { key: "unit", label: "Unit" }, { key: "status", label: "Status" }, { key: "reason", label: "Reason" },
         ],
         rows: rows.map((r) => ({
-          code: r.code, at: stampIn(tz, r.createdAt), item: r.itemName, department: r.departmentName, by: r.requestedByName,
-          requested: r.quantityRequested, received: r.quantityReceived ?? "", difference: r.discrepancy ?? "", unit: r.unit,
-          status: REQUEST_LABEL[r.status], reason: r.reason,
+          code: r.code, at: stampIn(tz, r.createdAt, l), item: r.itemName, department: t(r.departmentName), by: r.requestedByName,
+          requested: r.quantityRequested, received: r.quantityReceived ?? "", difference: r.discrepancy ?? "", unit: t(r.unit),
+          status: t(REQUEST_LABEL[r.status]), reason: r.reason,
         })),
-        chart: rows.length ? { title: "Requests by status", unit: "requests", data: REQUEST_STATUSES.map((s) => ({ name: REQUEST_LABEL[s], value: byStatus.get(s) ?? 0 })) } : null,
+        chart: rows.length ? { title: "Requests by status", unit: "requests", data: REQUEST_STATUSES.map((s) => ({ name: t(REQUEST_LABEL[s]), value: byStatus.get(s) ?? 0 })) } : null,
       };
     }
     case "activity": {
-      const found = await allInRange({ collection: col.logs(), key: "sortKey", from, to, map: toLog }, CAP);
-      const rows = found.rows.filter((l) => !q.departmentId || l.departmentId === q.departmentId);
+      const found = await allInRange({ collection: col.logs(), key: "sortKey", from, to, map: toLog(l) }, CAP);
+      const rows = found.rows.filter((x) => !q.departmentId || x.departmentId === q.departmentId);
       return {
         ...base, truncated: found.truncated,
         columns: [
           { key: "at", label: "Date and time" }, { key: "user", label: "User" }, { key: "role", label: "Role" },
           { key: "department", label: "Department" }, { key: "description", label: "Activity" },
         ],
-        rows: rows.map((l) => ({ at: stampIn(tz, l.createdAt), user: l.userName, role: ROLE_LABEL[l.role], department: l.departmentName, description: l.description })),
-        chart: rows.length ? { title: "Actions per user", unit: "actions", data: top(tally(rows, (l) => l.userName)) } : null,
+        rows: rows.map((x) => ({ at: stampIn(tz, x.createdAt, l), user: x.userName, role: t(ROLE_LABEL[x.role]), department: t(x.departmentName), description: x.description })),
+        chart: rows.length ? { title: "Actions per user", unit: "actions", data: top(tally(rows, (x) => x.userName)) } : null,
       };
     }
   }

@@ -1,19 +1,20 @@
 "use client";
+import { lang, localeOf, t } from "@/lib/i18n";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatNumber } from "@/lib/client";
 import type { Report } from "@/lib/types";
 
 const IN = "#2a8a5c", OUT = "#b8903b", GRID = "#e1e9e3", INK = "#52655a";
 const tick = { fill: INK, fontSize: 13 };
-const day = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00`));
+const day = (d: string) => new Intl.DateTimeFormat(localeOf(lang()), { day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00`));
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-const tip = { contentStyle: { borderRadius: 10, border: "1px solid #dbe4dd", fontSize: 14 }, cursor: { fill: "#e9efea" }, isAnimationActive: false } as const;
+const tip = { contentStyle: { borderRadius: 10, border: t("1px solid #dbe4dd"), fontSize: 14 }, cursor: { fill: "#e9efea" }, isAnimationActive: false } as const;
 
 export function MovementChart({ data }: { data: { day: string; in: number; out: number }[] }) {
   return (
     <figure>
       <figcaption className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {[["Added", IN], ["Used or removed", OUT]].map(([l, c]) => <span key={l} className="flex items-center gap-2"><span className="size-3 rounded-[3px]" style={{ background: c }} />{l}</span>)}
+        {[[t("Added"), IN], [t("Used or removed"), OUT]].map(([l, c]) => <span key={l} className="flex items-center gap-2"><span className="size-3 rounded-[3px]" style={{ background: c }} />{l}</span>)}
       </figcaption>
       <div className="h-52">
         <ResponsiveContainer width="100%" height="100%">

@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import type { editUserSchema, newUserSchema } from "@/lib/schemas";
+import { m } from "@/lib/i18n";
 import { isStaff, ROLE_LABEL, type Role, type UserRow } from "@/lib/types";
 import type { Actor } from "./auth";
 import { DEFAULT_SETTINGS, listDepartments } from "./departments";
@@ -22,7 +23,7 @@ async function resolveDepartment(role: Role, departmentId: string | null) {
   if (!isStaff(role)) return null;
   const d = (await listDepartments()).find((x) => x.id === departmentId);
   if (!d) throw invalid("departmentId", "Choose a department for this user");
-  if (d.staffRole !== role) throw invalid("departmentId", `${d.name} is not staffed by the ${ROLE_LABEL[role]} role`);
+  if (d.staffRole !== role) throw invalid("departmentId", m("{dept} is not staffed by the {role} role", { dept: { t: d.name }, role: { t: ROLE_LABEL[role] } }));
   return d.id;
 }
 
@@ -43,7 +44,7 @@ export async function createUser(actor: Actor, input: z.infer<typeof newUserSche
     batch.create(col.users().doc(user.uid), {
       name: input.name, email, role: input.role, departmentId, active: true, createdAt: now(), lastLoginAt: null,
     });
-    addLog(batch, actor, "user.created", user.uid, `Created ${input.name} as ${ROLE_LABEL[input.role]}`);
+    addLog(batch, actor, "user.created", user.uid, m("Created {name} as {role}", { name: input.name, role: { t: ROLE_LABEL[input.role] } }));
     await batch.commit();
   } catch (e) {
     await auth().deleteUser(user.uid).catch(() => {});
@@ -67,12 +68,12 @@ export async function updateUser(actor: Actor, id: string, input: z.infer<typeof
   const batch = db().batch();
   batch.update(ref, changes);
   const parts = [
-    old.role !== input.role && `role ${ROLE_LABEL[old.role as Role]} to ${ROLE_LABEL[input.role]}`,
-    old.active !== input.active && (input.active ? "reactivated" : "deactivated"),
-    old.departmentId !== departmentId && "department changed",
-    input.password && "password reset",
-  ].filter(Boolean);
-  addLog(batch, actor, "user.updated", id, `Updated ${input.name}${parts.length ? `: ${parts.join(", ")}` : ""}`);
+    old.role !== input.role && m("Changed {name} from {from} to {to}", { name: input.name, from: { t: ROLE_LABEL[old.role as Role] }, to: { t: ROLE_LABEL[input.role] } }),
+    old.active !== input.active && m(input.active ? "Reactivated {name}" : "Deactivated {name}", { name: input.name }),
+    old.departmentId !== departmentId && m("Moved {name} to another department", { name: input.name }),
+    input.password && m("Reset the password of {name}", { name: input.name }),
+  ].filter((x) => typeof x === "string");
+  for (const text of parts.length ? parts : [m("Updated {name}", { name: input.name })]) addLog(batch, actor, "user.updated", id, text);
   await batch.commit();
   await auth().updateUser(id, {
     displayName: input.name, disabled: !input.active, ...(input.password ? { password: input.password } : {}),

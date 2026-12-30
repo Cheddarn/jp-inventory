@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Camera, ImagePlus, Package, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import { Dialog } from "./ui/dialog";
 export function Photo({ id, alt, size = "thumb", className }: { id: string | null | undefined; alt: string; size?: "thumb" | "full"; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (!id || failed === id) {
-    return <span className={cn("grid place-items-center overflow-hidden rounded-2xl bg-primary-soft text-[#7fa58d]", className)} role="img" aria-label={`${alt}, no photo`}><Package className="size-2/5 max-h-14" aria-hidden /></span>;
+    return <span className={cn("grid place-items-center overflow-hidden rounded-2xl bg-primary-soft text-[#7fa58d]", className)} role="img" aria-label={`${alt}, ${t("no photo")}`}><Package className="size-2/5 max-h-14" aria-hidden /></span>;
   }
   // Already resized and converted to WebP by the server, and private to the signed-in user, so next/image would add nothing.
   // eslint-disable-next-line @next/next/no-img-element
@@ -27,12 +28,12 @@ export function PhotoStrip({ photos }: { photos: PhotoRef[] }) {
     <div className="flex flex-wrap gap-3">
       {photos.map((p) => (
         <button key={p.id} type="button" onClick={() => setOpen(p)} className="grid gap-1 text-left">
-          <Photo id={p.id} alt={PHOTO_LABEL[p.kind]} className="size-24" />
-          {p.kind !== "product" && <span className="text-[13px] text-muted-foreground">{PHOTO_LABEL[p.kind]}</span>}
+          <Photo id={p.id} alt={t(PHOTO_LABEL[p.kind])} className="size-24" />
+          {p.kind !== "product" && <span className="text-[13px] text-muted-foreground">{t(PHOTO_LABEL[p.kind])}</span>}
         </button>
       ))}
-      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)} title={open ? PHOTO_LABEL[open.kind] : ""} className="sm:max-w-3xl">
-        {open && <Photo id={open.id} alt={PHOTO_LABEL[open.kind]} size="full" className="mx-auto max-h-[70dvh] w-auto max-w-full object-contain" />}
+      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)} title={open ? t(PHOTO_LABEL[open.kind]) : ""} className="sm:max-w-3xl">
+        {open && <Photo id={open.id} alt={t(PHOTO_LABEL[open.kind])} size="full" className="mx-auto max-h-[70dvh] w-auto max-w-full object-contain" />}
       </Dialog>
     </div>
   );
@@ -50,14 +51,14 @@ export function PhotoButtons({ onPick, multiple }: { onPick: (files: File[]) => 
     const files = [...(e.target.files ?? [])];
     e.target.value = "";
     const good = files.filter((f) => TYPES.includes(f.type) && f.size <= 25 * 1024 * 1024);
-    if (good.length < files.length) toast.error("Use JPG, PNG or WEBP photos under 25 MB.");
+    if (good.length < files.length) toast.error(t("Use JPG, PNG or WEBP photos under 25 MB."));
     if (good.length) onPick(good);
   };
   const style = "flex h-20 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted text-[15px] font-semibold hover:bg-primary-soft";
   return (
     <div className="flex gap-3">
-      <button type="button" className={cn(style, "md:hidden")} onClick={() => camera.current?.click()}><Camera className="size-6 text-primary" />Take photo</button>
-      <button type="button" className={style} onClick={() => gallery.current?.click()}><ImagePlus className="size-6 text-primary" />Choose photo</button>
+      <button type="button" className={cn(style, "md:hidden")} onClick={() => camera.current?.click()}><Camera className="size-6 text-primary" />{t("Take photo")}</button>
+      <button type="button" className={style} onClick={() => gallery.current?.click()}><ImagePlus className="size-6 text-primary" />{t("Choose photo")}</button>
       <input ref={camera} type="file" accept={TYPES.join(",")} capture="environment" hidden onChange={change} data-testid="camera" />
       <input ref={gallery} type="file" accept={TYPES.join(",")} multiple={multiple} hidden onChange={change} data-testid="gallery" />
     </div>
@@ -74,20 +75,20 @@ export function PhotoPicker({ value, onChange, kinds, max = 3 }: { value: Picked
       {value.map((p, i) => (
         <div key={p.url} className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.url} alt={`Photo ${i + 1}`} className="size-20 rounded-xl object-cover" />
+          <img src={p.url} alt={t("Photo {n}", { n: i + 1 })} className="size-20 rounded-xl object-cover" />
           <div className="flex-1">
             {kinds.length > 1
-              ? <Select aria-label={`What photo ${i + 1} shows`} value={p.kind} onChange={(e) => onChange(value.map((x) => (x === p ? { file: p.file, url: p.url, kind: e.target.value as PhotoKind } : x)))}>
-                  {kinds.map((k) => <option key={k} value={k}>{PHOTO_LABEL[k]}</option>)}
+              ? <Select aria-label={t("What photo {n} shows", { n: i + 1 })} value={p.kind} onChange={(e) => onChange(value.map((x) => (x === p ? { file: p.file, url: p.url, kind: e.target.value as PhotoKind } : x)))}>
+                  {kinds.map((k) => <option key={k} value={k}>{t(PHOTO_LABEL[k])}</option>)}
                 </Select>
-              : <span className="text-muted-foreground">{PHOTO_LABEL[p.kind]}</span>}
+              : <span className="text-muted-foreground">{t(PHOTO_LABEL[p.kind])}</span>}
           </div>
-          <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => { URL.revokeObjectURL(p.url); onChange(value.filter((x) => x !== p)); }} className="grid size-11 place-items-center rounded-lg hover:bg-muted"><X className="size-5" /></button>
+          <button type="button" aria-label={t("Remove photo {n}", { n: i + 1 })} onClick={() => { URL.revokeObjectURL(p.url); onChange(value.filter((x) => x !== p)); }} className="grid size-11 place-items-center rounded-lg hover:bg-muted"><X className="size-5" /></button>
         </div>
       ))}
       {value.length < max && (
         <PhotoButtons multiple={max - value.length > 1} onPick={(files) => {
-          if (files.length > max - value.length) toast.error(`You can add up to ${max} photos.`);
+          if (files.length > max - value.length) toast.error(t("You can add up to {n} photos.", { n: max }));
           onChange([...value, ...files.slice(0, max - value.length).map((file) => ({ file, url: URL.createObjectURL(file), kind: kinds[0] }))]);
         }} />
       )}

@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { BellRing, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -22,10 +23,10 @@ export default function LowStockPage() {
   const count = (s: string) => low?.filter((i) => i.status === s).length ?? 0;
   return (
     <>
-      <PageHeader title="Low stock" description="Items at or below their minimum level, most urgent first" />
-      <div className="mb-4"><Chips label="Stock status" value={show} onChange={setShow} options={[{ value: "all", label: "All", count: low?.length ?? 0 }, { value: "OUT_OF_STOCK", label: "Out of stock", count: count("OUT_OF_STOCK") }, { value: "LOW_STOCK", label: "Low stock", count: count("LOW_STOCK") }]} /></div>
+      <PageHeader title={t("Low Stock")} description={t("Items at or below their minimum level, most urgent first")} />
+      <div className="mb-4"><Chips label={t("Stock status")} value={show} onChange={setShow} options={[{ value: "all", label: "All", count: low?.length ?? 0 }, { value: "OUT_OF_STOCK", label: "Out of stock", count: count("OUT_OF_STOCK") }, { value: "LOW_STOCK", label: "Low stock", count: count("LOW_STOCK") }]} /></div>
       <Card>
-        <Loaded data={rows} error={items.error} retry={items.mutate} empty={<Empty icon={CircleCheck} title="Nothing to restock">Every item here is above its minimum.</Empty>}>
+        <Loaded data={rows} error={items.error} retry={items.mutate} empty={<Empty icon={CircleCheck} title={t("Nothing to restock")}>{t("Every item here is above its minimum.")}</Empty>}>
           {(list) => (
             <ul className="divide-y">
               {list.map((i) => {
@@ -37,14 +38,14 @@ export default function LowStockPage() {
                       <span className="grid min-w-0 flex-1 gap-1.5">
                         <span className="flex items-start justify-between gap-2"><span className="font-semibold group-hover:text-primary">{i.name}</span><StockBadge status={i.status} /></span>
                         <StockGauge item={i} />
-                        <span className="nums text-sm text-muted-foreground">{amount(i.quantity, i.unit)} left, minimum {formatNumber(i.minStock)}</span><span className="text-sm text-muted-foreground">{departmentNames(i.departmentIds)}</span>
+                        <span className="nums text-sm text-muted-foreground">{t("{a} left, minimum {n}", { a: amount(i.quantity, i.unit), n: i.minStock })}</span><span className="text-sm text-muted-foreground">{departmentNames(i.departmentIds)}</span>
                       </span>
                     </Link>
                     <div className="grid w-full gap-2 sm:w-44">
-                      {request ? <Button asChild variant="outline" size="sm"><Link href={`/requests/${request.id}`}>View {request.code}</Link></Button>
+                      {request ? <Button asChild variant="outline" size="sm"><Link href={`/requests/${request.id}`}>{t("View {code}", { code: request.code })}</Link></Button>
                         : <>
-                            {(!isManagement || isAdmin) && <Button asChild size="sm"><Link href={`/requests/new?item=${i.id}`}>Request restock</Link></Button>}
-                            {isManagement && !isAdmin && <Button size="sm" variant="soft" disabled={reminded.includes(i.id)} onClick={async () => { if (await attempt(() => api("POST", `/api/items/${i.id}/remind`), "Department asked to request a restock")) setReminded([...reminded, i.id]); }}><BellRing />{reminded.includes(i.id) ? "Asked" : "Ask to request"}</Button>}
+                            {(!isManagement || isAdmin) && <Button asChild size="sm"><Link href={`/requests/new?item=${i.id}`}>{t("Request restock")}</Link></Button>}
+                            {isManagement && !isAdmin && <Button size="sm" variant="soft" disabled={reminded.includes(i.id)} onClick={async () => { if (await attempt(() => api("POST", `/api/items/${i.id}/remind`), t("Department asked to request a restock"))) setReminded([...reminded, i.id]); }}><BellRing />{reminded.includes(i.id) ? t("Asked") : t("Ask to request")}</Button>}
                           </>}
                     </div>
                   </li>

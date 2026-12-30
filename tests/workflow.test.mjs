@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { before, test } from "node:test";
 import sharp from "sharp";
+import { collectKeys } from "./support/i18n-keys.mjs";
 
 const APP = "http://localhost:3100";
 const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=test-key";
@@ -12,11 +14,12 @@ const TODAY = new Date().toISOString().slice(0, 10);
 /** A signed-in person using the app. */
 class Client {
   cookie = "";
+  lang = "en";
   async call(method, path, body, headers = {}) {
     const form = body instanceof FormData;
     const res = await fetch(APP + path, {
       method, body: body === undefined ? undefined : form ? body : JSON.stringify(body),
-      headers: { origin: APP, cookie: this.cookie, ...(form ? {} : { "content-type": "application/json" }), ...headers },
+      headers: { origin: APP, cookie: `lang=${this.lang}; ${this.cookie}`, ...(form ? {} : { "content-type": "application/json" }), ...headers },
     });
     const set = res.headers.getSetCookie().find((c) => c.startsWith("session="));
     if (set) this.cookie = set.split(";")[0];
@@ -419,6 +422,33 @@ test("demo data loads consistently and comes out without touching real records",
   assert.equal((await staff.call("GET", "/api/items")).status, 401);
   assert.ok(!(await admin.ok("GET", "/api/movements")).rows.some((m) => items.some((i) => i.id === m.itemId)));
   assert.ok(!(await admin.ok("GET", "/api/requests")).rows.some((r) => items.some((i) => i.id === r.itemId)));
+});
+
+test("every text has an Indonesian version with the same placeholders", async () => {
+  const source = readFileSync("src/lib/i18n-id.ts", "utf8");
+  const ID = Object.fromEntries([...source.matchAll(/^ {2}("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$/gm)].map((x) => [JSON.parse(x[1]), JSON.parse(x[2])]));
+  assert.ok(Object.keys(ID).length > 500);
+  assert.deepEqual(collectKeys().filter((k) => !(k in ID)), []);
+  const slots = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+  for (const [en, id] of Object.entries(ID)) assert.equal(slots(id), slots(en), en);
+});
+
+test("each person reads messages in their own language, Indonesian by default", async () => {
+  const id = await makeItem({ name: "Perban", quantity: 7, minStock: 6, unit: "Boxes" });
+  await physio.ok("POST", "/api/movements", use(id, 2));
+  const as = async (c, lang, path) => { const x = new Client(); x.cookie = c.cookie; x.lang = lang; return x.call("GET", path); };
+  const title = async (l) => (await as(admin, l, "/api/notifications")).data.rows.find((n) => n.link === `/inventory/${id}`);
+  assert.deepEqual([(await title("id")).title, (await title("id")).body], ["Perban menipis", "Sisa 5 kotak, minimumnya 6."]);
+  assert.deepEqual([(await title("en")).title, (await title("en")).body], ["Perban is running low", "5 boxes left, minimum is 6."]);
+  assert.equal((await as(admin, "xx", "/api/notifications")).data.rows.find((n) => n.link === `/inventory/${id}`).title, "Perban menipis", "anything unknown means Indonesian");
+  assert.equal((await as(anon, "id", "/api/items")).data.error, "Sesi Anda berakhir. Silakan masuk lagi.");
+  const page = async (cookie) => (await fetch(`${APP}/login`, { headers: { cookie } })).text();
+  assert.match(await page(""), /<html lang="id"[\s\S]*Kata sandi/);
+  assert.match(await page("lang=en"), /<html lang="en"[\s\S]*Password/);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const report = (await as(admin, "id", `/api/reports?type=inventory&from=${day}&to=${day}`)).data;
+  assert.equal(report.columns[0].label, "Produk");
+  assert.ok(report.rows.some((x) => x.status === "Menipis" && x.unit === "Kotak"));
 });
 
 test("everyone in a department shares its stock and can confirm each other's deliveries", async () => {

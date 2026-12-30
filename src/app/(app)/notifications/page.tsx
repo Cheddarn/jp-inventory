@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Bell, CheckCheck, CircleX, PackageCheck, PackageOpen, ThumbsUp, TriangleAlert, Truck, ClipboardList, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Empty, Loaded, LoadMore, PageHeader } from "@/components/common";
@@ -20,10 +21,10 @@ export default function NotificationsPage() {
   const unread = pages.rows?.some((n) => !n.read);
   return (
     <>
-      <PageHeader title="Notifications" action={unread && <Button variant="outline" size="sm" onClick={() => attempt(() => api("POST", "/api/notifications", { id: null }), "All marked as read")}><CheckCheck />Mark all as read</Button>} />
+      <PageHeader title={t("Notifications")} action={unread && <Button variant="outline" size="sm" onClick={() => attempt(() => api("POST", "/api/notifications", { id: null }), t("All marked as read"))}><CheckCheck />{t("Mark all as read")}</Button>} />
       <PushSettings />
       <Card className="overflow-hidden">
-        <Loaded data={pages.rows} error={pages.error} retry={pages.retry} empty={<Empty icon={Bell} title="No notifications yet">Request updates and stock alerts will appear here.</Empty>}>
+        <Loaded data={pages.rows} error={pages.error} retry={pages.retry} empty={<Empty icon={Bell} title={t("No notifications yet")}>{t("Request updates and stock alerts will appear here.")}</Empty>}>
           {(rows) => (
             <>
               <ul className="divide-y">
@@ -37,7 +38,7 @@ export default function NotificationsPage() {
                       }}>
                         <Icon className={cn("mt-0.5 size-5 shrink-0", color)} aria-hidden />
                         <span className="min-w-0 flex-1"><span className={cn("block", n.read ? "font-medium" : "font-bold")}>{n.title}</span><span className="block text-[15px]">{n.body}</span><span className="text-sm text-muted-foreground">{timeAgo(n.createdAt)}</span></span>
-                        {!n.read && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+                        {!n.read && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-primary" aria-label={t("Unread")} />}
                       </button>
                     </li>
                   );

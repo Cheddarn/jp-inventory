@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { api } from "./client";
 
 export type PushState = "on" | "off" | "blocked" | "install" | "unsupported";
@@ -25,14 +26,14 @@ const save = (s: PushSubscription) => {
 
 export async function turnOnPush() {
   // Ask first: Safari only shows the question while it is still handling the tap.
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications are not allowed yet. Turn them on for this site in your browser settings.");
+  if ((await Notification.requestPermission()) !== "granted") throw new Error(t("Notifications are not allowed yet. Turn them on for this site in your browser settings."));
   await navigator.serviceWorker.register("/sw.js");
   const registration = await navigator.serviceWorker.ready;
   const { publicKey } = await api<{ publicKey: string }>("GET", "/api/push");
   const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   const s = (await registration.pushManager.getSubscription())
     ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(() => {
-      throw new Error("Your browser couldn't connect to its notification service. Check your internet, then try again.");
+      throw new Error(t("Your browser couldn't connect to its notification service. Check your internet, then try again."));
     });
   await save(s);
 }

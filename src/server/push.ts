@@ -4,6 +4,7 @@ import { after } from "next/server";
 import * as webpush from "web-push";
 import type { Transaction, WriteBatch } from "firebase-admin/firestore";
 import type { z } from "zod";
+import { toLang, translate, type Lang } from "@/lib/i18n";
 import type { pushSchema } from "@/lib/schemas";
 import type { Actor } from "./auth";
 import { AppError } from "./errors";
@@ -41,9 +42,9 @@ function assertDeliveryService(endpoint: string) {
 const idFor = (endpoint: string) => createHash("sha256").update(endpoint).digest("hex");
 
 /** One record per device. If someone else signs in on the same phone, the device moves to them. */
-export async function subscribe(actor: Actor, s: z.infer<typeof pushSchema>) {
+export async function subscribe(actor: Actor, s: z.infer<typeof pushSchema>, lang: Lang) {
   assertDeliveryService(s.endpoint);
-  await col.push().doc(idFor(s.endpoint)).set({ userId: actor.id, endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth, createdAt: now() });
+  await col.push().doc(idFor(s.endpoint)).set({ userId: actor.id, endpoint: s.endpoint, lang, p256dh: s.keys.p256dh, auth: s.keys.auth, createdAt: now() });
 }
 export async function unsubscribe(actor: Actor, endpoint: string) {
   const ref = col.push().doc(idFor(endpoint));
@@ -69,7 +70,7 @@ export async function send(messages: Message[]): Promise<number> {
       assertDeliveryService(d.get("endpoint"));
       const r = webpush.generateRequestDetails(
         { endpoint: d.get("endpoint"), keys: { p256dh: d.get("p256dh"), auth: d.get("auth") } },
-        JSON.stringify({ title: m.title, body: m.body, link: m.link, tag: m.link }),
+        JSON.stringify({ title: translate(toLang(d.get("lang")), m.title), body: translate(toLang(d.get("lang")), m.body), link: m.link, tag: m.link }),
         { TTL: 24 * 60 * 60, urgency: "high", vapidDetails: { subject: origin(), ...vapid } },
       );
       const res = await fetch(r.endpoint, {

@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { useParams } from "next/navigation";
 import { Loaded, PageHeader } from "@/components/common";
 import { ItemForm } from "@/components/item-form";
@@ -10,7 +11,7 @@ export default function EditItemPage() {
   const { data, error, mutate } = useApi<{ item: Item }>(`/api/items/${id}`);
   return (
     <>
-      <PageHeader back={{ href: `/inventory/${id}`, label: data?.item.name ?? "Item" }} title="Edit item" />
+      <PageHeader back={{ href: `/inventory/${id}`, label: data?.item.name ?? "Item" }} title={t("Edit item")} />
       <Loaded data={data} error={error} retry={mutate}>{(d) => <ItemForm key={d.item.id} item={d.item} />}</Loaded>
     </>
   );

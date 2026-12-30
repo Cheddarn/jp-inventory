@@ -1,4 +1,5 @@
 "use client";
+import { lang, localeOf, t } from "@/lib/i18n";
 import type { jsPDF } from "jspdf";
 import { STOCK_LABEL, stockStatus, type Report, type StockStatus } from "./types";
 import { formatNumber } from "./client";
@@ -14,7 +15,7 @@ interface Column { label: string; numeric?: boolean }
 
 async function base64(url: string) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error("The PDF couldn't be prepared. Check your internet, then try again.");
+  if (!res.ok) throw new Error(t("The PDF couldn't be prepared. Check your internet, then try again."));
   const bytes = new Uint8Array(await res.arrayBuffer());
   let s = "";
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -44,7 +45,7 @@ async function open(h: Heading, landscape: boolean) {
     const r = Math.min(height / 2, w / 2);
     doc.setFillColor(color).roundedRect(x, y, w, height, r, r, "F");
   };
-  const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" }).format(new Date());
+  const stamp = new Intl.DateTimeFormat(localeOf(lang()), { dateStyle: "long", timeStyle: "short" }).format(new Date());
   doc.setFillColor(BRAND).rect(0, 0, W, 34, "F");
   doc.addImage(logo, "PNG", M - 3, 5, 24, 24);
   text(h.clinicName, M + 25, 13.5, { size: 10, bold: true, color: MINT });
@@ -59,8 +60,8 @@ async function open(h: Heading, landscape: boolean) {
     for (let i = 1; i <= pages; i++) {
       doc.setPage(i);
       doc.setDrawColor(LINE).setLineWidth(0.2).line(M, H - 11, W - M, H - 11);
-      text(`Made by ${h.by}, ${stamp}`, M, H - 6.5, { size: 7.5, color: SOFT });
-      text(`Page ${i} of ${pages}`, W - M, H - 6.5, { size: 7.5, color: SOFT, align: "right" });
+      text(t("Made by {name}, {at}", { name: h.by, at: stamp }), M, H - 6.5, { size: 7.5, color: SOFT });
+      text(t("Page {n} of {total}", { n: i, total: pages }), W - M, H - 6.5, { size: 7.5, color: SOFT, align: "right" });
     }
     doc.save(`${h.file}.pdf`);
   };
@@ -75,7 +76,7 @@ async function open(h: Heading, landscape: boolean) {
       didParseCell: (d) => {
         if (d.section === "head" && columns[d.column.index].numeric) d.cell.styles.halign = "right";
         if (d.section === "body" && d.column.index === statusAt) {
-          const s = (Object.keys(STOCK_LABEL) as StockStatus[]).find((k) => STOCK_LABEL[k] === d.cell.raw);
+          const s = (Object.keys(STOCK_LABEL) as StockStatus[]).find((k) => t(STOCK_LABEL[k]) === d.cell.raw);
           if (s) { d.cell.styles.textColor = TEXT[s]; d.cell.styles.fontStyle = "bold"; }
         }
       },
@@ -105,7 +106,7 @@ export async function stockPdf(h: Heading, input: StockRow[]) {
   const count = (s: StockStatus) => rows.filter((r) => r.status === s).length;
   const width = W - M * 2;
 
-  const tiles: [string, number, string][] = [["Items", rows.length, INK], ["In stock", count("IN_STOCK"), TEXT.IN_STOCK], ["Low stock", count("LOW_STOCK"), TEXT.LOW_STOCK], ["Out of stock", count("OUT_OF_STOCK"), TEXT.OUT_OF_STOCK]];
+  const tiles: [string, number, string][] = [[t("Items"), rows.length, INK], [t("In stock"), count("IN_STOCK"), TEXT.IN_STOCK], [t("Low stock"), count("LOW_STOCK"), TEXT.LOW_STOCK], [t("Out of stock"), count("OUT_OF_STOCK"), TEXT.OUT_OF_STOCK]];
   tiles.forEach(([label, n, color], i) => {
     const x = M + (width / 4) * i;
     text(String(n), x, state.y + 5, { size: 22, bold: true, color });
@@ -121,10 +122,10 @@ export async function stockPdf(h: Heading, input: StockRow[]) {
 
   const levels = rows.filter((r) => r.minStock > 0).sort((a, b) => a.quantity / a.minStock - b.quantity / b.minStock || a.name.localeCompare(b.name)).slice(0, 15);
   if (levels.length) {
-    p.section("Stock compared with minimum", levels.length * 6.8 + 10);
+    p.section(t("Stock compared with minimum"), levels.length * 6.8 + 10);
     let lx = M;
-    for (const s of Object.keys(FILL) as StockStatus[]) { doc.setFillColor(FILL[s]).roundedRect(lx, state.y - 2.2, 2.8, 2.8, 0.6, 0.6, "F"); text(STOCK_LABEL[s], lx + 4, state.y, { size: 7.8, color: SOFT }); lx += 25; }
-    doc.setFillColor(INK).rect(lx, state.y - 2.6, 0.7, 3.4, "F"); text(`Minimum. Lowest ${levels.length} shown; a full bar is ${CAP}x the minimum or more.`, lx + 2.4, state.y, { size: 7.8, color: SOFT });
+    for (const s of Object.keys(FILL) as StockStatus[]) { doc.setFillColor(FILL[s]).roundedRect(lx, state.y - 2.2, 2.8, 2.8, 0.6, 0.6, "F"); text(t(STOCK_LABEL[s]), lx + 4, state.y, { size: 7.8, color: SOFT }); lx += 25; }
+    doc.setFillColor(INK).rect(lx, state.y - 2.6, 0.7, 3.4, "F"); text(t("Minimum. Lowest {n} shown; a full bar is {x}x the minimum or more.", { n: levels.length, x: CAP }), lx + 2.4, state.y, { size: 7.8, color: SOFT });
     state.y += 5;
     const left = M + 46, w = W - M - 40 - left;
     for (const r of levels) {
@@ -132,19 +133,19 @@ export async function stockPdf(h: Heading, input: StockRow[]) {
       bar(left, state.y, w, 4, TRACK);
       bar(left, state.y, (Math.min(r.quantity / r.minStock, CAP) / CAP) * w, 4, FILL[r.status]);
       doc.setFillColor(INK).rect(left + w / CAP - 0.35, state.y - 0.9, 0.7, 5.8, "F");
-      text(`${formatNumber(r.quantity)} of min. ${formatNumber(r.minStock)} ${r.unit.toLowerCase()}`, W - M, state.y + 3.1, { size: 8, align: "right" });
+      text(`${formatNumber(r.quantity)} ${t("of min. {a}", { a: `${formatNumber(r.minStock)} ${t(r.unit).toLowerCase()}` })}`, W - M, state.y + 3.1, { size: 8, align: "right" });
       state.y += 6.8;
     }
     state.y += 7;
   }
   const categories = new Map<string, number>();
   for (const r of rows) categories.set(r.category, (categories.get(r.category) ?? 0) + 1);
-  p.rowsChart("Items per category", [...categories].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value));
-  p.section("All items", 22);
+  p.rowsChart(t("Items per category"), [...categories].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value));
+  p.section(t("All items"), 22);
   state.y -= 2;
   p.table(
-    [{ label: "Product" }, { label: "SKU" }, { label: "Category" }, { label: "Department" }, { label: "Stock", numeric: true }, { label: "Minimum", numeric: true }, { label: "Unit" }, { label: "Status" }, { label: "Location" }],
-    rows.map((r) => [r.name, r.sku, r.category, r.department, r.quantity, r.minStock, r.unit, STOCK_LABEL[r.status], r.location]), 7,
+    [{ label: t("Product") }, { label: "SKU" }, { label: t("Category") }, { label: t("Department") }, { label: t("Stock"), numeric: true }, { label: t("Minimum"), numeric: true }, { label: t("Unit") }, { label: t("Status") }, { label: t("Location") }],
+    rows.map((r) => [r.name, r.sku, r.category, r.department, r.quantity, r.minStock, t(r.unit), t(STOCK_LABEL[r.status]), r.location]), 7,
   );
   p.finish();
 }
@@ -153,7 +154,7 @@ export async function stockPdf(h: Heading, input: StockRow[]) {
 export async function reportPdf(h: Heading, r: Report) {
   const p = await open(h, r.columns.length > 7);
   const { doc, W, state, text } = p;
-  text(`${formatNumber(r.rows.length)} ${r.rows.length === 1 ? "record" : "records"}${r.truncated ? " (newest only, choose a shorter range for all)" : ""}`, M, state.y, { size: 9.5, color: SOFT });
+  text(`${r.rows.length === 1 ? t("1 record") : t("{n} records", { n: r.rows.length })}${r.truncated ? ` ${t("(newest only, choose a shorter range for all)")}` : ""}`, M, state.y, { size: 9.5, color: SOFT });
   state.y += 9;
   if (r.chart?.data.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.name))) {
     const data = r.chart.data, height = 34, max = Math.max(...data.map((d) => d.value)), slot = Math.min(14, (W - M * 2) / data.length);

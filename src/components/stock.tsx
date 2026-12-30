@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Check, CircleDashed, CircleX, PackageCheck, PackageOpen, ThumbsUp, TriangleAlert, Truck, type LucideIcon } from "lucide-react";
 import { amount, formatNumber } from "@/lib/client";
 import { REQUEST_LABEL, STOCK_LABEL, type Item, type RequestStatus, type StockStatus } from "@/lib/types";
@@ -12,7 +13,7 @@ const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13
 
 export function StockBadge({ status }: { status: StockStatus }) {
   const s = STOCK[status];
-  return <span className={cn(pill, s.pill)}><s.icon aria-hidden />{STOCK_LABEL[status]}</span>;
+  return <span className={cn(pill, s.pill)}><s.icon aria-hidden />{t(STOCK_LABEL[status])}</span>;
 }
 
 /** How full the shelf is. The upright line marks the minimum, so "low" is visible before you read a number. */
@@ -20,14 +21,14 @@ export function StockGauge({ item, showLabels }: { item: Pick<Item, "quantity" |
   const max = Math.max(item.quantity, item.minStock * 2, 1);
   const at = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   return (
-    <div role="img" aria-label={`${amount(item.quantity, item.unit)} in stock, minimum ${formatNumber(item.minStock)}`}>
+    <div role="img" aria-label={t("{a} in stock, minimum {n}", { a: amount(item.quantity, item.unit), n: item.minStock })}>
       <div className="relative h-2.5 rounded-full bg-[#e1e9e3] print:border">
         <div className={cn("h-full rounded-full transition-[width] duration-500", STOCK[item.status].fill)} style={{ width: at(item.quantity) }} />
         {item.minStock > 0 && <div className="absolute -top-1 -bottom-1 w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ left: at(item.minStock) }} />}
       </div>
       {showLabels && item.minStock > 0 && (
         <div className="relative mt-1.5 h-5 text-sm text-muted-foreground" aria-hidden>
-          <span className="nums absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `clamp(2.75rem, ${at(item.minStock)}, calc(100% - 2.75rem))` }}>Minimum {formatNumber(item.minStock)}</span>
+          <span className="nums absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `clamp(2.75rem, ${at(item.minStock)}, calc(100% - 2.75rem))` }}>{t("Minimum {n}", { n: item.minStock })}</span>
         </div>
       )}
     </div>
@@ -44,7 +45,7 @@ const REQUEST: Record<RequestStatus, { pill: string; icon: LucideIcon }> = {
 };
 export function RequestBadge({ status }: { status: RequestStatus }) {
   const s = REQUEST[status];
-  return <span className={cn(pill, s.pill)}><s.icon aria-hidden />{REQUEST_LABEL[status]}</span>;
+  return <span className={cn(pill, s.pill)}><s.icon aria-hidden />{t(REQUEST_LABEL[status])}</span>;
 }
 
 const STEPS: RequestStatus[] = ["PENDING", "APPROVED", "SENDING", "RECEIVED", "STOCKED"];
@@ -53,7 +54,7 @@ export function RequestTrack({ status }: { status: RequestStatus }) {
   const steps: RequestStatus[] = status === "REJECTED" ? ["PENDING", "REJECTED"] : STEPS;
   const current = steps.indexOf(status);
   return (
-    <ol className="flex" aria-label={`Status: ${REQUEST_LABEL[status]}`}>
+    <ol className="flex" aria-label={t("Status: {status}", { status: t(REQUEST_LABEL[status]) })}>
       {steps.map((s, i) => {
         const Icon = REQUEST[s].icon;
         const done = i <= current;
@@ -64,7 +65,7 @@ export function RequestTrack({ status }: { status: RequestStatus }) {
               s === "REJECTED" ? "border-out bg-out text-white" : i === current ? "border-primary bg-primary text-white" : done ? "border-primary text-primary" : "text-muted-foreground/60")}>
               <Icon className="size-[18px]" aria-hidden />
             </span>
-            <span className={cn("text-[13px]", i === current ? "font-bold" : done ? "font-medium" : "text-muted-foreground")}>{REQUEST_LABEL[s]}</span>
+            <span className={cn("text-[13px]", i === current ? "font-bold" : done ? "font-medium" : "text-muted-foreground")}>{t(REQUEST_LABEL[s])}</span>
           </li>
         );
       })}

@@ -53,6 +53,10 @@ Every push to `main` redeploys automatically. After changing an environment vari
 
 Each person turns them on for their own device under **Notifications**. On iPhone, add the app to the Home Screen first and open it from there. The signing keys are created automatically and stay in Firestore (`system/push`), where only the server can read them.
 
+## Languages
+
+Indonesian is the default. Anyone can switch to English on the sign-in page, in the menu or under **Profile**, and each device remembers its choice. Notifications, exports and error messages follow the reader's language. The wording lives in `src/lib/i18n-id.ts`: English on the left, Indonesian on the right. `npm test` fails if a text has no Indonesian version.
+
 ## Signing in
 
 People can't register. An Admin creates every account under **User Management**, and the server refuses any other account. Sign-in lasts a year and renews itself. It ends when the person signs out, is deactivated, or their password changes. To also stop strangers from creating unused accounts in Firebase, turn off **Authentication > Settings > User actions > Enable create (sign-up)**.

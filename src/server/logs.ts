@@ -1,5 +1,6 @@
 import "server-only";
 import type { DocumentData, DocumentReference } from "firebase-admin/firestore";
+import { translate, type Lang } from "@/lib/i18n";
 import type { ActivityLog, Role } from "@/lib/types";
 import { col, iso, now } from "./firebase";
 import { pageQuery } from "./paging";
@@ -20,16 +21,16 @@ export function addLog(w: Writer, actor: LogActor, action: string, targetId: str
   });
 }
 
-export function toLog(id: string, d: DocumentData): ActivityLog {
+export const toLog = (l: Lang) => (id: string, d: DocumentData): ActivityLog => {
   return {
     id, userId: d.userId, userName: d.userName, role: d.role, departmentId: d.departmentId,
-    departmentName: d.departmentName, action: d.action, targetId: d.targetId, description: d.description,
+    departmentName: d.departmentName, action: d.action, targetId: d.targetId, description: translate(l, d.description),
     createdAt: iso(d.createdAt),
   };
-}
+};
 
-export const listLogs = (cursor: string | null, search: string) =>
+export const listLogs = (cursor: string | null, search: string, l: Lang) =>
   pageQuery({
-    collection: col.logs(), key: "sortKey", cursor, map: toLog,
-    filter: (l) => !search || `${l.userName} ${l.action} ${l.description}`.toLowerCase().includes(search.toLowerCase()),
+    collection: col.logs(), key: "sortKey", cursor, map: toLog(l),
+    filter: (x) => !search || `${x.userName} ${x.action} ${x.description}`.toLowerCase().includes(search.toLowerCase()),
   });

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { m, translate, type Lang } from "./i18n";
 import { PHOTO_KINDS, ROLES, UNITS } from "./types";
 
-const text = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters`);
-const required = (label: string, max = 120) => text(max).min(1, `${label} is required`);
+const text = (max: number) => z.string().trim().max(max, m("Keep this under {n} characters", { n: max }));
+const required = (label: string, max = 120) => text(max).min(1, m("{field} is required", { field: { t: label } }));
 const id = z.string().regex(/^[\w-]{1,128}$/, "Choose an option");
 const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 const amount = z.number({ error: "Enter a number" }).finite().max(1_000_000, "That number is too large")
@@ -89,8 +90,8 @@ export const settingsSchema = z.object({ clinicName: required("Clinic name", 60)
 export const sessionSchema = z.object({ idToken: z.string().min(1).max(5000), timezone: timezone.catch("Asia/Jakarta") });
 
 /** Flattens zod errors to { field: message } for forms. */
-export function fieldErrors(error: z.ZodError): Record<string, string> {
+export function fieldErrors(error: z.ZodError, l: Lang): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const i of error.issues) out[i.path.join(".") || "form"] ??= i.message;
+  for (const i of error.issues) out[i.path.join(".") || "form"] ??= translate(l, i.message);
   return out;
 }

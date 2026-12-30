@@ -2,6 +2,7 @@ import "server-only";
 import type { DocumentData } from "firebase-admin/firestore";
 import type { z } from "zod";
 import type { newRequestSchema, transitionSchema } from "@/lib/schemas";
+import { m } from "@/lib/i18n";
 import {
   isManagement, isStaff, REQUEST_LABEL, round2, TRANSITIONS, type RequestStatus, type RestockRequest,
 } from "@/lib/types";
@@ -68,13 +69,18 @@ export async function createRequest(actor: Actor, input: z.infer<typeof newReque
     attachPhotos(tx, input.photos, [departmentId]);
     const link = `/requests/${ref.id}`;
     notify(tx, management(recipients), {
-      title: `New request ${code}`,
-      body: `${departmentName} needs ${input.quantityRequested} ${item.unit.toLowerCase()} of ${item.name}.`, link, kind: "request",
+      title: m("New request {code}", { code }),
+      body: m("{dept} needs {a} of {item}.", { dept: { t: departmentName }, a: { q: input.quantityRequested, u: item.unit }, item: item.name }), link, kind: "request",
     }, actor.id);
-    addLog(tx, actor, "request.submitted", ref.id, `${code}: requested ${input.quantityRequested} ${item.unit.toLowerCase()} of ${item.name}`);
+    addLog(tx, actor, "request.submitted", ref.id, m("{code}: requested {a} of {item}", { code, a: { q: input.quantityRequested, u: item.unit }, item: item.name }));
     return { id: ref.id, code };
   });
 }
+
+const TITLE: Record<RequestStatus, string> = {
+  PENDING: "{code} is pending", APPROVED: "{code} is approved", REJECTED: "{code} is rejected",
+  SENDING: "{code} is sending", RECEIVED: "{code} is received", STOCKED: "{code} is stocked",
+};
 
 /**
  * Moves a request one step along PENDING > APPROVED/REJECTED > SENDING > RECEIVED > STOCKED.
@@ -97,9 +103,10 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
       throw forbidden("Only the department that made the request can confirm its delivery.");
     }
     if (r.status !== rule.from) {
-      throw new AppError(409, `${r.code} is already ${REQUEST_LABEL[r.status].toLowerCase()}. Reload to see the latest.`);
+      throw new AppError(409, m("{code} already has the status {status}. Reload to see the latest.", { code: r.code, status: { t: REQUEST_LABEL[r.status] } }));
     }
-    const amount = (n: number) => `${n} ${r.unit.toLowerCase()} of ${r.itemName}`;
+    const dept = { t: r.departmentName };
+    const about = (n: number) => ({ a: { q: n, u: r.unit }, item: r.itemName });
     const at = now();
     const update: DocumentData = { status: rule.to, updatedAt: at };
     let body = "";
@@ -112,13 +119,13 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
       const item = toItem(itemDoc.id, itemDoc.data()!);
       writeQuantity(tx, actor, item, {
         movementId: `restock_${id}`, type: "RESTOCK", newQuantity: round2(item.quantity + r.quantityReceived!),
-        departmentId: r.departmentId, departmentName: r.departmentName, notes: input.note || `Restock request ${r.code}`,
+        departmentId: r.departmentId, departmentName: r.departmentName, notes: input.note || m("Restock request {code}", { code: r.code }),
         transactionDate: iso(at).slice(0, 10), requestId: id,
       }, recipients);
       update.open = false;
       update.openDepartment = null;
-      body = `${r.departmentName} added ${amount(r.quantityReceived!)} to stock.`;
-      log = `${r.code}: stocked ${amount(r.quantityReceived!)}`;
+      body = m("{dept} added {a} of {item} to stock.", { dept, ...about(r.quantityReceived!) });
+      log = m("{code}: stocked {a} of {item}", { code: r.code, ...about(r.quantityReceived!) });
     } else if (input.action === "receive") {
       checkAmount(r.unit, input.quantityReceived, "quantityReceived");
       await checkPhotos(tx, actor, input.photos, ["received"]);
@@ -128,17 +135,19 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
         quantityReceived: input.quantityReceived, discrepancy, receivingNotes: input.note,
         receivedOn: input.receivedOn, receivedPhotos: input.photos,
       });
-      const gap = discrepancy === 0 ? "" : ` That is ${Math.abs(discrepancy)} ${discrepancy < 0 ? "fewer" : "more"} than requested.`;
-      body = `${r.departmentName} received ${amount(input.quantityReceived)}.${gap}`;
-      log = `${r.code}: received ${input.quantityReceived} of ${r.quantityRequested} requested`;
+      body = m(
+        discrepancy === 0 ? "{dept} received {a} of {item}." : discrepancy < 0 ? "{dept} received {a} of {item}, {gap} fewer than requested." : "{dept} received {a} of {item}, {gap} more than requested.",
+        { dept, ...about(input.quantityReceived), gap: Math.abs(discrepancy) },
+      );
+      log = m("{code}: received {n} of {total} requested", { code: r.code, n: input.quantityReceived, total: r.quantityRequested });
     } else {
       if (input.action === "reject") {
         Object.assign(update, { rejectionReason: input.note, open: false, openDepartment: null });
-        body = `${amount(r.quantityRequested)}. Reason: ${input.note}`;
-        log = `${r.code}: rejected. ${input.note}`;
+        body = m("{a} of {item}. Reason: {reason}", { ...about(r.quantityRequested), reason: input.note });
+        log = m("{code}: rejected. {reason}", { code: r.code, reason: input.note });
       } else {
-        body = input.action === "approve" ? `${amount(r.quantityRequested)} will be prepared.` : `${amount(r.quantityRequested)} is on the way.`;
-        log = `${r.code}: ${input.action === "approve" ? "approved" : "marked as sending"}`;
+        body = m(input.action === "approve" ? "{a} of {item} will be prepared." : "{a} of {item} is on the way.", about(r.quantityRequested));
+        log = m(input.action === "approve" ? "{code}: approved" : "{code}: marked as sending", { code: r.code });
       }
       if (input.internalNote) {
         update.internalNotes = [...(doc.get("internalNotes") ?? []), { userId: actor.id, userName: actor.name, at, note: input.internalNote }];
@@ -152,7 +161,7 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
     tx.update(ref, update);
     const everyone = [...inDepartments(recipients, [r.departmentId]), ...(rule.by === "department" ? management(recipients) : [])];
     notify(tx, everyone, {
-      title: `${r.code} is ${REQUEST_LABEL[rule.to].toLowerCase()}`, body, link: `/requests/${id}`, kind: rule.to.toLowerCase(),
+      title: m(TITLE[rule.to], { code: r.code }), body, link: `/requests/${id}`, kind: rule.to.toLowerCase(),
     }, actor.id);
     addLog(tx, actor, `request.${rule.to.toLowerCase()}`, id, log);
     return { status: rule.to };
@@ -165,7 +174,7 @@ export async function addInternalNote(actor: Actor, id: string, note: string) {
     const doc = await tx.get(ref);
     if (!doc.exists) throw notFound("Request");
     tx.update(ref, { internalNotes: [...(doc.get("internalNotes") ?? []), { userId: actor.id, userName: actor.name, at: now(), note }] });
-    addLog(tx, actor, "request.note", id, `${doc.get("code")}: added an internal note`);
+    addLog(tx, actor, "request.note", id, m("{code}: added an internal note", { code: doc.get("code") }));
   });
 }
 

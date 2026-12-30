@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { ChevronLeft, Inbox, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,7 @@ import { Input } from "./ui/form";
 export function PageHeader({ title, description, action, back }: { title: string; description?: React.ReactNode; action?: React.ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="mb-5 md:mb-6">
-      {back && <Link href={back.href} className="-ml-1.5 mb-1 inline-flex h-10 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-muted-foreground hover:text-foreground print:hidden"><ChevronLeft className="size-5" aria-hidden />{back.label}</Link>}
+      {back && <Link href={back.href} className="-ml-1.5 mb-1 inline-flex h-10 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-muted-foreground hover:text-foreground print:hidden"><ChevronLeft className="size-5" aria-hidden />{t(back.label)}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">{title}</h1>
@@ -37,9 +38,9 @@ export function Loaded<T>({ data, error, retry, empty, isEmpty, rows = 4, childr
   data: T | undefined; error?: Error; retry: () => unknown; empty?: React.ReactNode; isEmpty?: (d: T) => boolean; rows?: number; children: (d: T) => React.ReactNode;
 }) {
   if (data === undefined && error) {
-    return <div role="alert" className="grid justify-items-center gap-3 px-6 py-12 text-center"><p className="font-semibold">{error.message}</p><Button variant="outline" onClick={() => retry()}>Try again</Button></div>;
+    return <div role="alert" className="grid justify-items-center gap-3 px-6 py-12 text-center"><p className="font-semibold">{error.message}</p><Button variant="outline" onClick={() => retry()}>{t("Try again")}</Button></div>;
   }
-  if (data === undefined) return <div className="grid gap-3 p-4" aria-busy="true" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-16" />)}</div>;
+  if (data === undefined) return <div className="grid gap-3 p-4" aria-busy="true" aria-label={t("Loading")}>{Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-16" />)}</div>;
   if (empty && (isEmpty ? isEmpty(data) : Array.isArray(data) && data.length === 0)) return <>{empty}</>;
   return <>{children(data)}</>;
 }
@@ -60,7 +61,7 @@ export function Chips<T extends string>({ value, onChange, options, label }: { v
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
           className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors md:h-9 md:text-sm",
             value === o.value ? "bg-primary text-white" : "bg-card shadow-card hover:bg-muted")}>
-          {o.label}{o.count !== undefined && <span className={cn("nums", value === o.value ? "text-white/75" : "text-muted-foreground")}>{o.count}</span>}
+          {t(o.label)}{o.count !== undefined && <span className={cn("nums", value === o.value ? "text-white/75" : "text-muted-foreground")}>{o.count}</span>}
         </button>
       ))}
     </div>
@@ -80,7 +81,7 @@ export function DataTable<T>({ rows, columns, rowKey, title, aside, mobile }: {
       <div className="hidden overflow-x-auto md:block print:block print:overflow-visible">
         <table className="w-full text-left text-[15px] print:text-[11px]">
           <thead className="text-sm text-muted-foreground print:text-[11px]">
-            <tr>{columns.map((c) => <th key={c.label} scope="col" className={cn("px-4 pt-3 pb-2 font-medium whitespace-nowrap first:pl-5 last:pr-5 print:px-1.5 print:py-1", c.numeric && "text-right")}>{c.label}</th>)}</tr>
+            <tr>{columns.map((c) => <th key={c.label} scope="col" className={cn("px-4 pt-3 pb-2 font-medium whitespace-nowrap first:pl-5 last:pr-5 print:px-1.5 print:py-1", c.numeric && "text-right")}>{t(c.label)}</th>)}</tr>
           </thead>
           <tbody className="divide-y">
             {rows.map((r, i) => (
@@ -99,7 +100,7 @@ export function DataTable<T>({ rows, columns, rowKey, title, aside, mobile }: {
               {columns.filter((c) => !mobile || mobile.includes(c.label)).map((c) => {
                 const cell = c.cell(r);
                 if (cell === null || cell === undefined || cell === "") return null;
-                return <div key={c.label} className="contents"><dt className="text-muted-foreground">{c.label}</dt><dd className={cn("min-w-0 text-right break-words", c.numeric && "nums")}>{cell}</dd></div>;
+                return <div key={c.label} className="contents"><dt className="text-muted-foreground">{t(c.label)}</dt><dd className={cn("min-w-0 text-right break-words", c.numeric && "nums")}>{cell}</dd></div>;
               })}
             </dl>
           </li>
@@ -110,4 +111,4 @@ export function DataTable<T>({ rows, columns, rowKey, title, aside, mobile }: {
 }
 
 export const LoadMore = ({ more, busy, onClick }: { more: boolean; busy: boolean; onClick: () => unknown }) =>
-  more ? <div className="border-t p-3 text-center print:hidden"><Button variant="ghost" busy={busy} onClick={() => onClick()}>Show more</Button></div> : null;
+  more ? <div className="border-t p-3 text-center print:hidden"><Button variant="ghost" busy={busy} onClick={() => onClick()}>{t("Show more")}</Button></div> : null;

@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { getApps, initializeApp } from "firebase/app";
 import {
   connectAuthEmulator, EmailAuthProvider, inMemoryPersistence, initializeAuth, reauthenticateWithCredential,
@@ -23,13 +24,13 @@ function auth() {
 
 function explain(e: unknown): Error {
   const code = (e as { code?: string })?.code ?? "";
-  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return new Error("Email or password is incorrect.");
-  if (code.includes("user-disabled")) return new Error("This account is deactivated. Ask an Admin to turn it back on.");
-  if (code.includes("too-many-requests")) return new Error("Too many attempts. Wait a few minutes, then try again.");
-  if (code.includes("network")) return new Error("No connection. Check your internet, then try again.");
-  if (code.includes("weak-password")) return new Error("Choose a stronger password.");
-  if (/api-key|configuration-not-found|operation-not-allowed/.test(code)) return new Error("Sign-in isn't set up yet. Turn on Email/Password in Firebase Authentication and check the API key.");
-  return e instanceof Error ? e : new Error("Sign-in failed. Try again.");
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code)) return new Error(t("Email or password is incorrect."));
+  if (code.includes("user-disabled")) return new Error(t("This account is deactivated. Ask an Admin to turn it back on."));
+  if (code.includes("too-many-requests")) return new Error(t("Too many attempts. Wait a few minutes, then try again."));
+  if (code.includes("network")) return new Error(t("No connection. Check your internet, then try again."));
+  if (code.includes("weak-password")) return new Error(t("Choose a stronger password."));
+  if (/api-key|configuration-not-found|operation-not-allowed/.test(code)) return new Error(t("Sign-in isn't set up yet. Turn on Email/Password in Firebase Authentication and check the API key."));
+  return e instanceof Error ? e : new Error(t("Sign-in failed. Try again."));
 }
 
 export async function signIn(email: string, password: string) {
@@ -56,6 +57,6 @@ export async function changePassword(email: string, current: string, next: strin
     await signIn(email, next);
   } catch (e) {
     const err = explain(e);
-    throw err.message.startsWith("Email or password") ? new Error("Your current password is incorrect.") : err;
+    throw err.message.startsWith("Email or password") ? new Error(t("Your current password is incorrect.")) : err;
   }
 }

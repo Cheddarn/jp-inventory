@@ -1,5 +1,6 @@
 import "server-only";
 import type { DocumentData } from "firebase-admin/firestore";
+import { m, translate, type Lang } from "@/lib/i18n";
 import { isManagement, stockStatus, type Notification, type StockStatus } from "@/lib/types";
 import { col, db, iso, now } from "./firebase";
 import type { Writer } from "./logs";
@@ -41,18 +42,18 @@ export function notifyIfLower(
   if (RANK[to] <= RANK[from]) return;
   const out = to === "OUT_OF_STOCK";
   notify(w, [...management(recipients), ...inDepartments(recipients, item.departmentIds)], {
-    title: out ? `${item.name} is out of stock` : `${item.name} is running low`,
-    body: out ? "None left. Request a restock." : `${after.quantity} ${item.unit.toLowerCase()} left, minimum is ${after.minStock}.`,
+    title: out ? m("{item} is out of stock", { item: item.name }) : m("{item} is running low", { item: item.name }),
+    body: out ? "None left. Request a restock." : m("{a} left, minimum is {n}.", { a: { q: after.quantity, u: item.unit }, n: after.minStock }),
     link: `/inventory/${item.id}`, kind: out ? "out" : "low",
   });
 }
 
-const toNotification = (id: string, d: DocumentData): Notification => ({
-  id, title: d.title, body: d.body, link: d.link, kind: d.kind, read: d.read, createdAt: iso(d.createdAt),
+const toNotification = (l: Lang) => (id: string, d: DocumentData): Notification => ({
+  id, title: translate(l, d.title), body: translate(l, d.body), link: d.link, kind: d.kind, read: d.read, createdAt: iso(d.createdAt),
 });
 
-export const listNotifications = (userId: string, cursor: string | null) =>
-  pageQuery({ collection: col.notifications(), key: "userKey", prefix: `${userId}_`, cursor, map: toNotification });
+export const listNotifications = (userId: string, cursor: string | null, l: Lang) =>
+  pageQuery({ collection: col.notifications(), key: "userKey", prefix: `${userId}_`, cursor, map: toNotification(l) });
 
 export async function unreadCount(userId: string) {
   const snap = await col.notifications().where("userId", "==", userId).where("read", "==", false).count().get();

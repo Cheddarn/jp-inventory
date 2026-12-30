@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ export function RequestRow({ request: r, action }: { request: RestockRequest; ac
         <Photo id={r.itemPhotoId} alt="" className="size-13 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 leading-snug font-semibold group-hover:text-primary">{r.itemName}</span><RequestBadge status={r.status} /></span>
-          <span className="mt-0.5 block text-[15px]"><span className="nums">{amount(r.quantityReceived ?? r.quantityRequested, r.unit)}</span> {r.quantityReceived !== null ? "received" : "requested"}{isStaff ? "" : `, ${r.departmentName}`}</span>
+          <span className="mt-0.5 block text-[15px]"><span className="nums">{t(r.quantityReceived !== null ? "{a} received" : "{a} requested", { a: amount(r.quantityReceived ?? r.quantityRequested, r.unit) })}</span>{isStaff ? "" : `, ${t(r.departmentName)}`}</span>
           <span className="block text-sm text-muted-foreground">{r.code}, {r.requestedByName.split(" ")[0]}, {timeAgo(r.updatedAt)}</span>
         </span>
       </Link>
@@ -30,11 +31,11 @@ export function RequestRow({ request: r, action }: { request: RestockRequest; ac
 }
 
 const COPY: Record<RequestAction, { button: string; title: string; done: string }> = {
-  approve: { button: "Approve", title: "Approve request", done: "Request approved" },
-  reject: { button: "Reject", title: "Reject request", done: "Request rejected" },
-  send: { button: "Mark as sending", title: "Mark as sending", done: "Marked as sending" },
-  receive: { button: "Confirm received", title: "Confirm received items", done: "Receipt confirmed" },
-  stock: { button: "Mark stocked", title: "Add to stock", done: "Added to stock" },
+  approve: { button: t("Approve"), title: t("Approve request"), done: t("Request approved") },
+  reject: { button: t("Reject"), title: t("Reject request"), done: t("Request rejected") },
+  send: { button: t("Mark as sending"), title: t("Mark as sending"), done: t("Marked as sending") },
+  receive: { button: t("Confirm received"), title: t("Confirm received items"), done: t("Receipt confirmed") },
+  stock: { button: t("Mark stocked"), title: t("Add to stock"), done: t("Added to stock") },
 };
 
 /** The actions this person may take on this request right now. The server checks again. */
@@ -71,6 +72,7 @@ function TransitionForm({ request: r, action, onDone }: { request: RestockReques
   const { busy, errors, submit } = useSubmit();
   const n = toNumber(quantity);
   const gap = Number.isNaN(n) ? 0 : round2(n - r.quantityRequested);
+  const dept = t(r.departmentName), asked = amount(r.quantityRequested, r.unit);
   const management = TRANSITIONS[action].by === "management";
 
   return (
@@ -83,29 +85,29 @@ function TransitionForm({ request: r, action, onDone }: { request: RestockReques
       });
       if (ok) { toast.success(COPY[action].done); onDone(); await refresh(); }
     }}>
-      {action === "approve" && <p>{r.departmentName} asked for <strong className="nums">{amount(r.quantityRequested, r.unit)}</strong>. Stock doesn&apos;t change until they confirm it is on the shelf.</p>}
-      {action === "send" && <p>{r.departmentName} will be told that <strong className="nums">{amount(r.quantityRequested, r.unit)}</strong> {r.quantityRequested === 1 ? "is" : "are"} on the way.</p>}
-      {action === "stock" && <p>This adds <strong className="nums">{amount(r.quantityReceived ?? 0, r.unit)}</strong> of {r.itemName} to your inventory and closes the request.</p>}
+      {action === "approve" && <p>{t("{dept} asked for {a}. Stock doesn't change until they confirm it is on the shelf.", { dept, a: asked })}</p>}
+      {action === "send" && <p>{t("{dept} will be told that {a} is on the way.", { dept, a: asked })}</p>}
+      {action === "stock" && <p>{t("This adds {a} of {item} to your inventory and closes the request.", { a: amount(r.quantityReceived ?? 0, r.unit), item: r.itemName })}</p>}
       {action === "receive" && (
         <>
-          <Field label="Quantity that arrived" error={errors.quantityReceived}
-            hint={gap === 0 ? `Matches the ${amount(r.quantityRequested, r.unit)} requested` : <span className="font-medium text-low">{amount(Math.abs(gap), r.unit)} {gap < 0 ? "fewer" : "more"} than requested. This difference will be recorded.</span>}>
+          <Field label={t("Quantity that arrived")} error={errors.quantityReceived}
+            hint={gap === 0 ? t("Matches the {a} requested", { a: asked }) : <span className="font-medium text-low">{t(gap < 0 ? "{a} fewer than requested." : "{a} more than requested.", { a: amount(Math.abs(gap), r.unit) })} {t("This difference will be recorded.")}</span>}>
             {(p) => <QuantityInput {...p} value={quantity} onChange={setQuantity} unit={r.unit} min={1} />}
           </Field>
-          <Field label="Date received" error={errors.receivedOn}>{(p) => <Input {...p} type="date" value={receivedOn} max={today()} onChange={(e) => setReceivedOn(e.target.value)} />}</Field>
-          <div className="grid gap-1.5"><span className="text-[15px] font-semibold">Photos of the items <span className="font-normal text-muted-foreground">(optional)</span></span><PhotoPicker value={photos} onChange={setPhotos} kinds={["received"]} /></div>
+          <Field label={t("Date received")} error={errors.receivedOn}>{(p) => <Input {...p} type="date" value={receivedOn} max={today()} onChange={(e) => setReceivedOn(e.target.value)} />}</Field>
+          <div className="grid gap-1.5"><span className="text-[15px] font-semibold">{t("Photos of the items")}{" "}<span className="font-normal text-muted-foreground">{t("(optional)")}</span></span><PhotoPicker value={photos} onChange={setPhotos} kinds={["received"]} /></div>
         </>
       )}
-      <Field label={action === "reject" ? "Reason" : management ? "Message to the department" : "Notes"} optional={action !== "reject"} error={errors.note}
-        hint={action === "reject" ? `${r.departmentName} will see this` : undefined}>
+      <Field label={action === "reject" ? t("Reason") : management ? t("Message to the department") : t("Notes")} optional={action !== "reject"} error={errors.note}
+        hint={action === "reject" ? t("{dept} will see this", { dept }) : undefined}>
         {(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
       {management && (
-        <Field label="Internal note" optional error={errors.internalNote} hint="Only Admin and Manager can see this">
+        <Field label={t("Internal note")} optional error={errors.internalNote} hint={t("Only Admin and Manager can see this")}>
           {(p) => <Textarea {...p} rows={2} value={internalNote} onChange={(e) => setInternalNote(e.target.value)} />}
         </Field>
       )}
-      <Button type="submit" busy={busy} variant={action === "reject" ? "destructive" : "default"}>{action === "reject" ? "Reject request" : COPY[action].button}</Button>
+      <Button type="submit" busy={busy} variant={action === "reject" ? "destructive" : "default"}>{action === "reject" ? t("Reject request") : COPY[action].button}</Button>
     </form>
   );
 }

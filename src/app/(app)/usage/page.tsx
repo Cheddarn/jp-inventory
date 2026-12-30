@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { Loaded, PageHeader } from "@/components/common";
 import { ItemPicker } from "@/components/item-picker";
@@ -11,7 +12,7 @@ export default function UsagePage() {
   const [item, setItem] = useState<Item | null>(null);
   return (
     <>
-      <PageHeader title="Record usage" description="Tap what you used, then enter how many." />
+      <PageHeader title={t("Record usage")} description={t("Tap what you used, then enter how many.")} />
       <Loaded data={data} error={error} retry={mutate}>{(items) => <ItemPicker items={items} onPick={setItem} disabled={(i) => i.quantity === 0} />}</Loaded>
       {item && <MovementDialog item={item} action="STOCK_OUT" onClose={() => setItem(null)} />}
     </>

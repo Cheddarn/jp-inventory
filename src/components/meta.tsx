@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { createContext, useContext } from "react";
 import useSWR from "swr";
 import { api } from "@/lib/client";
@@ -15,7 +16,7 @@ export function useMeta() {
   const { role } = meta.me;
   return {
     ...meta, isAdmin: role === "admin", isManagement: isManagement(role), isStaff: isStaff(role),
-    departmentNames: (ids: string[]) => ids.map((id) => meta.departments.find((d) => d.id === id)?.name).filter(Boolean).join(", "),
-    categoryName: (id: string) => meta.categories.find((c) => c.id === id)?.name ?? "Uncategorised",
+    departmentNames: (ids: string[]) => ids.map((id) => t(meta.departments.find((d) => d.id === id)?.name ?? "")).filter(Boolean).join(", "),
+    categoryName: (id: string) => t(meta.categories.find((c) => c.id === id)?.name ?? "Uncategorised"),
   };
 }

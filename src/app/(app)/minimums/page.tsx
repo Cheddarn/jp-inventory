@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -18,10 +19,10 @@ export default function MinimumsPage() {
   const q = search.trim().toLowerCase();
   return (
     <>
-      <PageHeader title="Minimum stock" description="Each item has its own minimum. At or below it, the item counts as low and alerts go out." />
-      <SearchInput className="mb-4" value={search} onChange={setSearch} placeholder="Search name or SKU" />
+      <PageHeader title={t("Minimum stock")} description={t("Each item has its own minimum. At or below it, the item counts as low and alerts go out.")} />
+      <SearchInput className="mb-4" value={search} onChange={setSearch} placeholder={t("Search name or SKU")} />
       <Card>
-        <Loaded data={data?.filter((i) => !q || `${i.name} ${i.sku}`.toLowerCase().includes(q))} error={error} retry={mutate} empty={<Empty title={q ? "No items match" : "No inventory items yet"}>{q ? "Try part of the name." : "Add items first, then set their minimums here."}</Empty>}>
+        <Loaded data={data?.filter((i) => !q || `${i.name} ${i.sku}`.toLowerCase().includes(q))} error={error} retry={mutate} empty={<Empty title={q ? t("No items match") : t("No inventory items yet")}>{q ? t("Try part of the name.") : t("Add items first, then set their minimums here.")}</Empty>}>
           {(rows) => <ul className="divide-y">{rows.map((i) => <Row key={`${i.id}${i.minStock}`} item={i} />)}</ul>}
         </Loaded>
       </Card>
@@ -44,20 +45,20 @@ function Row({ item }: { item: Item }) {
         e.preventDefault();
         if (!changed) return;
         setBusy(true);
-        await attempt(() => api("PUT", `/api/items/${item.id}/minimum`, { minStock: n }), `${item.name}: minimum is now ${amount(n, item.unit)}`);
+        await attempt(() => api("PUT", `/api/items/${item.id}/minimum`, { minStock: n }), t("{name}: minimum is now {a}", { name: item.name, a: amount(n, item.unit) }));
         setBusy(false);
       }}>
         <Link href={`/inventory/${item.id}`} className="flex min-w-0 flex-1 basis-60 items-center gap-3.5">
           <Photo id={item.photoId} alt="" className="size-12 shrink-0" />
-          <span className="min-w-0"><span className="block truncate font-semibold">{item.name}</span><span className="nums block truncate text-sm text-muted-foreground">{amount(item.quantity, item.unit)} in stock, {departmentNames(item.departmentIds)}</span></span>
+          <span className="min-w-0"><span className="block truncate font-semibold">{item.name}</span><span className="nums block truncate text-sm text-muted-foreground">{t("{a} in stock", { a: amount(item.quantity, item.unit) })}, {departmentNames(item.departmentIds)}</span></span>
         </Link>
         <span className="hidden w-32 md:block"><StockBadge status={stockStatus(item.quantity, valid ? n : item.minStock)} /></span>
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <button type="button" className={side} aria-label={`Lower minimum for ${item.name}`} onClick={() => step(-1)}><Minus className="size-4" /></button>
-          <input value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" aria-label={`Minimum for ${item.name}`} className="nums h-11 w-20 rounded-xl bg-muted text-center text-lg font-bold" />
-          <button type="button" className={side} aria-label={`Raise minimum for ${item.name}`} onClick={() => step(1)}><Plus className="size-4" /></button>
-          <span className="flex-1 text-sm text-muted-foreground sm:w-16 sm:flex-none">{item.unit.toLowerCase()}</span>
-          <Button type="submit" size="sm" busy={busy} disabled={!changed} variant={changed ? "default" : "outline"}>Save</Button>
+          <button type="button" className={side} aria-label={t("Lower minimum for {name}", { name: item.name })} onClick={() => step(-1)}><Minus className="size-4" /></button>
+          <input value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" aria-label={t("Minimum for {name}", { name: item.name })} className="nums h-11 w-20 rounded-xl bg-muted text-center text-lg font-bold" />
+          <button type="button" className={side} aria-label={t("Raise minimum for {name}", { name: item.name })} onClick={() => step(1)}><Plus className="size-4" /></button>
+          <span className="flex-1 text-sm text-muted-foreground sm:w-16 sm:flex-none">{t(item.unit).toLowerCase()}</span>
+          <Button type="submit" size="sm" busy={busy} disabled={!changed} variant={changed ? "default" : "outline"}>{t("Save")}</Button>
         </div>
       </form>
     </li>

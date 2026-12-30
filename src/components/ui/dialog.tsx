@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { X } from "lucide-react";
 import { AlertDialog as Alert, Dialog as D } from "radix-ui";
 import { useState } from "react";
@@ -23,7 +24,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
               <D.Title className="text-xl font-bold">{title}</D.Title>
               {description && <D.Description asChild><div className="mt-1 text-[15px] text-muted-foreground">{description}</div></D.Description>}
             </div>
-            <D.Close className="-mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-[#e3eae4]" aria-label="Close"><X className="size-5" /></D.Close>
+            <D.Close className="-mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-[#e3eae4]" aria-label={t("Close")}><X className="size-5" /></D.Close>
           </div>
           {children}
         </D.Content>
@@ -46,7 +47,7 @@ export function ConfirmDialog({ trigger, title, description, confirm, onConfirm,
           <Alert.Title className="text-xl font-bold">{title}</Alert.Title>
           <Alert.Description className="mt-2 text-muted-foreground">{description}</Alert.Description>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:flex sm:justify-end">
-            <Alert.Cancel asChild><Button variant="outline" disabled={busy}>Cancel</Button></Alert.Cancel>
+            <Alert.Cancel asChild><Button variant="outline" disabled={busy}>{t("Cancel")}</Button></Alert.Cancel>
             <Button variant={destructive ? "destructive" : "default"} busy={busy} onClick={async () => {
               setBusy(true);
               try { await onConfirm(); } finally { setBusy(false); setOpen(false); }

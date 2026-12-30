@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthFrame } from "@/components/auth-frame";
+import { LANG_COOKIE, toLang, translate } from "@/lib/i18n";
 import { currentActor } from "@/server/auth";
 import { getSettings } from "@/server/departments";
 import { AppError } from "@/server/errors";
@@ -18,8 +20,9 @@ async function load() {
 }
 
 export default async function LoginPage() {
+  const l = toLang((await cookies()).get(LANG_COOKIE)?.value);
   const s = await load();
-  if (s.problem !== undefined) return <AuthFrame title="Almost ready" subtitle={s.problem}><p>See “Deploy to Vercel” in the README, then redeploy.</p></AuthFrame>;
+  if (s.problem !== undefined) return <AuthFrame title={translate(l, "Almost ready")} subtitle={translate(l, s.problem)}><p>{translate(l, "See “Deploy to Vercel” in the README, then redeploy.")}</p></AuthFrame>;
   if (s.actor) redirect("/dashboard");
-  return <AuthFrame title="Sign in" subtitle={s.clinicName}><LoginForm /></AuthFrame>;
+  return <AuthFrame title={translate(l, "Sign in")} subtitle={s.clinicName}><LoginForm lang={l} /></AuthFrame>;
 }

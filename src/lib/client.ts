@@ -1,4 +1,5 @@
 "use client";
+import { amountIn, lang, localeOf, t } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSWR, { mutate } from "swr";
@@ -19,15 +20,15 @@ export async function api<T = unknown>(method: string, url: string, data?: unkno
       headers: data === undefined || data instanceof FormData ? undefined : { "Content-Type": "application/json" },
     });
   } catch {
-    throw new ApiError(0, "No connection. Check your internet, then try again.");
+    throw new ApiError(0, t("No connection. Check your internet, then try again."));
   }
   const json = await res.json().catch(() => null);
   if (res.status === 401 && !url.startsWith("/api/session")) {
     window.location.assign("/login");
-    throw new ApiError(401, "Your session has ended. Sign in again.");
+    throw new ApiError(401, t("Your session has ended. Sign in again."));
   }
   if (!res.ok) {
-    throw new ApiError(res.status, json?.error ?? (res.status === 413 ? "This photo is too large. Choose a smaller one." : "Something went wrong. Try again."), json?.fields);
+    throw new ApiError(res.status, json?.error ?? (res.status === 413 ? t("This photo is too large. Choose a smaller one.") : t("Something went wrong. Try again.")), json?.fields);
   }
   return json as T;
 }
@@ -74,7 +75,7 @@ export function useSubmit() {
     if (lock.current) return false;
     const parsed = schema.safeParse(data);
     if (!parsed.success) {
-      const e = fieldErrors(parsed.error);
+      const e = fieldErrors(parsed.error, lang());
       setErrors(e);
       toast.error(Object.values(e)[0]);
       return false;
@@ -87,7 +88,7 @@ export function useSubmit() {
       return true;
     } catch (e) {
       if (e instanceof ApiError) setErrors(e.fields);
-      toast.error(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      toast.error(e instanceof Error ? e.message : t("Something went wrong. Try again."));
       return false;
     } finally {
       lock.current = false;
@@ -104,7 +105,7 @@ export async function attempt(action: () => Promise<unknown>, success: string) {
     await refresh();
     return true;
   } catch (e) {
-    toast.error(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    toast.error(e instanceof Error ? e.message : t("Something went wrong. Try again."));
     return false;
   }
 }
@@ -132,21 +133,17 @@ export async function uploadPhoto(file: File, kind: PhotoKind): Promise<PhotoRef
   return api<PhotoRef>("POST", "/api/photos", form);
 }
 
-const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const dateOnly = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const dateTime = new Intl.DateTimeFormat(localeOf(lang()), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dateOnly = new Intl.DateTimeFormat(localeOf(lang()), { day: "numeric", month: "short", year: "numeric" });
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 export const formatDate = (iso: string) => dateOnly.format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
 export const today = () => new Intl.DateTimeFormat("en-CA").format(new Date());
-export const formatNumber = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-/** "1 box", "12 boxes" */
-export function amount(n: number, unit: string) {
-  const u = unit.toLowerCase();
-  return `${formatNumber(n)} ${n === 1 ? (u === "boxes" ? "box" : u.replace(/s$/, "")) : u}`;
-}
+export const formatNumber = (n: number) => n.toLocaleString(lang() === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 2 });
+export const amount = (n: number, unit: string) => amountIn(lang(), n, unit);
 export function timeAgo(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "Just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 60) return t("Just now");
+  if (s < 3600) return t("{n} min ago", { n: Math.floor(s / 60) });
+  if (s < 86400) return t("{n} h ago", { n: Math.floor(s / 3600) });
   return formatDateTime(iso);
 }

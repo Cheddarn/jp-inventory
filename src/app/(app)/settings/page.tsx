@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common";
@@ -17,15 +18,15 @@ export default function SettingsPage() {
   const zones = [...new Set([settings.timezone, "UTC", ...Intl.supportedValuesOf("timeZone")])];
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title={t("Settings")} />
       <Card className="max-w-xl p-4 sm:p-5">
         <form className="grid gap-5" onSubmit={async (e) => {
           e.preventDefault();
-          if (await submit(settingsSchema, f, (d) => api("PUT", "/api/settings", d))) { toast.success("Settings saved"); await refresh(); }
+          if (await submit(settingsSchema, f, (d) => api("PUT", "/api/settings", d))) { toast.success(t("Settings saved")); await refresh(); }
         }}>
-          <Field label="Clinic name" error={errors.clinicName} hint="Shown in the menu and on printed reports">{(p) => <Input {...p} value={f.clinicName} onChange={(e) => setF({ ...f, clinicName: e.target.value })} />}</Field>
-          <Field label="Time zone" error={errors.timezone} hint="Decides when a day starts in reports and charts">{(p) => <Select {...p} value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })}>{zones.map((z) => <option key={z}>{z}</option>)}</Select>}</Field>
-          <Button type="submit" busy={busy}>Save settings</Button>
+          <Field label={t("Clinic name")} error={errors.clinicName} hint={t("Shown in the menu and on printed reports")}>{(p) => <Input {...p} value={f.clinicName} onChange={(e) => setF({ ...f, clinicName: e.target.value })} />}</Field>
+          <Field label={t("Time zone")} error={errors.timezone} hint={t("Decides when a day starts in reports and charts")}>{(p) => <Select {...p} value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })}>{zones.map((z) => <option key={z}>{z}</option>)}</Select>}</Field>
+          <Button type="submit" busy={busy}>{t("Save settings")}</Button>
         </form>
       </Card>
       <DemoData />

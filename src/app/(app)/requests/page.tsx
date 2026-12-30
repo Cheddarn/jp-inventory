@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -25,16 +26,16 @@ export default function RequestsPage() {
   const rows = open.data?.filter((r) => tab === "OPEN" || r.status === tab);
   return (
     <>
-      <PageHeader title={isStaff ? "Department requests" : "Restock requests"} action={canOpen(me.role, "/requests/new") && <Button asChild><Link href="/requests/new"><Plus />Request restock</Link></Button>} />
+      <PageHeader title={isStaff ? t("Department requests") : t("Restock requests")} action={canOpen(me.role, "/requests/new") && <Button asChild><Link href="/requests/new"><Plus />{t("Request restock")}</Link></Button>} />
       <div className="mb-4">
-        <Chips<Tab> label="Request status" value={tab} onChange={setTab} options={[
+        <Chips<Tab> label={t("Request status")} value={tab} onChange={setTab} options={[
           ...(isStaff ? [{ value: "OPEN" as const, label: "In progress", count: open.data?.length ?? 0 }] : []),
-          ...OPEN_STATUSES.map((s) => ({ value: s, label: REQUEST_LABEL[s], count: count(s) })), { value: "ALL", label: "History" },
+          ...OPEN_STATUSES.map((s) => ({ value: s, label: t(REQUEST_LABEL[s]), count: count(s) })), { value: "ALL", label: "History" },
         ]} />
       </div>
       {tab === "ALL" ? <History /> : (
         <Card>
-          <Loaded data={rows} error={open.error} retry={open.mutate} empty={<Empty title={tab === "OPEN" ? "No requests in progress" : `No ${REQUEST_LABEL[tab].toLowerCase()} requests`}>{tab === "PENDING" && !isStaff ? "New requests from departments appear here." : "Finished requests are under History."}</Empty>}>
+          <Loaded data={rows} error={open.error} retry={open.mutate} empty={<Empty title={tab === "OPEN" ? t("No requests in progress") : t("No requests with status {status}", { status: t(REQUEST_LABEL[tab]).toLowerCase() })}>{tab === "PENDING" && !isStaff ? t("New requests from departments appear here.") : t("Finished requests are under History.")}</Empty>}>
             {(list) => <ul className="divide-y">{list.map((r) => <Row key={r.id} request={r} />)}</ul>}
           </Loaded>
         </Card>
@@ -57,12 +58,12 @@ function History() {
   return (
     <>
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto] [&>select]:bg-card [&>select]:shadow-card">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search item, person or request number" />
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any status</option>{REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_LABEL[s]}</option>)}</Select>
-        {!isStaff && <Select aria-label="Department" value={department} onChange={(e) => setDepartment(e.target.value)}><option value="">All departments</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>}
+        <SearchInput value={search} onChange={setSearch} placeholder={t("Search item, person or request number")} />
+        <Select aria-label={t("Status")} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t("Any status")}</option>{REQUEST_STATUSES.map((s) => <option key={s} value={s}>{t(REQUEST_LABEL[s])}</option>)}</Select>
+        {!isStaff && <Select aria-label={t("Department")} value={department} onChange={(e) => setDepartment(e.target.value)}><option value="">{t("All departments")}</option>{departments.map((d) => <option key={d.id} value={d.id}>{t(d.name)}</option>)}</Select>}
       </div>
       <Card>
-        <Loaded data={pages.rows} error={pages.error} retry={pages.retry} empty={<Empty title="No requests found">Try a different search or status.</Empty>}>
+        <Loaded data={pages.rows} error={pages.error} retry={pages.retry} empty={<Empty title={t("No requests found")}>{t("Try a different search or status.")}</Empty>}>
           {(rows) => <><ul className="divide-y">{rows.map((r) => <RequestRow key={r.id} request={r} />)}</ul><LoadMore more={pages.more} busy={pages.loadingMore} onClick={pages.loadMore} /></>}
         </Loaded>
       </Card>

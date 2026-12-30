@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { Minus, Plus } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ export function Field({ label, hint, error, optional, className, children }: {
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
       <label htmlFor={id} className="text-[15px] font-medium">
-        {label}{optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
+        {label}{optional && <span className="font-normal text-muted-foreground">{" "}{t("(optional)")}</span>}
       </label>
       {children({ id, "aria-invalid": Boolean(error), "aria-describedby": note ? `${id}-note` : undefined })}
       {note && <p id={`${id}-note`} className={cn("text-sm", error ? "font-medium text-out" : "text-muted-foreground")}>{note}</p>}
@@ -43,7 +44,7 @@ export function QuantityInput({ value, onChange, unit, min = 0, ...props }: {
   const side = "grid size-12 shrink-0 place-items-center rounded-xl bg-muted hover:bg-[#e3eae4] active:scale-95 transition-transform";
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className={side} onClick={() => step(-1)} aria-label="One less"><Minus className="size-5" /></button>
+      <button type="button" className={side} onClick={() => step(-1)} aria-label={t("One less")}><Minus className="size-5" /></button>
       <div className="relative flex-1">
         <input
           {...props} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
@@ -51,8 +52,8 @@ export function QuantityInput({ value, onChange, unit, min = 0, ...props }: {
           className={cn(control, "nums h-12 px-3 text-center text-xl font-bold")}
         />
       </div>
-      <button type="button" className={side} onClick={() => step(1)} aria-label="One more"><Plus className="size-5" /></button>
-      <span className="min-w-14 text-[15px] text-muted-foreground">{unit.toLowerCase()}</span>
+      <button type="button" className={side} onClick={() => step(1)} aria-label={t("One more")}><Plus className="size-5" /></button>
+      <span className="min-w-14 text-[15px] text-muted-foreground">{t(unit).toLowerCase()}</span>
     </div>
   );
 }

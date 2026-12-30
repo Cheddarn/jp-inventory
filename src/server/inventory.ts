@@ -2,6 +2,7 @@ import "server-only";
 import type { DocumentData, Transaction } from "firebase-admin/firestore";
 import type { z } from "zod";
 import type { itemSchema, movementSchema, newItemSchema } from "@/lib/schemas";
+import { m } from "@/lib/i18n";
 import {
   allowsDecimals, isManagement, isStaff, round2, stockStatus, type Item, type Movement, type MovementType,
 } from "@/lib/types";
@@ -36,7 +37,7 @@ export const canSee = (actor: Actor, departmentIds: string[]) =>
 
 /** Whole numbers for countable units; up to 2 decimals for liters and kilograms. */
 export function checkAmount(unit: string, n: number, field: string) {
-  if (!allowsDecimals(unit) && !Number.isInteger(n)) throw invalid(field, `Use a whole number for ${unit.toLowerCase()}`);
+  if (!allowsDecimals(unit) && !Number.isInteger(n)) throw invalid(field, m("Use a whole number for {unit}", { unit: { t: unit } }));
 }
 
 export async function listItems(actor: Actor): Promise<Item[]> {
@@ -86,7 +87,7 @@ interface QuantityChange {
 export function writeQuantity(
   tx: Transaction, actor: Actor, item: Item, c: QuantityChange, recipients: Awaited<ReturnType<typeof activeRecipients>>,
 ) {
-  if (c.newQuantity < 0) throw new AppError(409, `Only ${item.quantity} ${item.unit.toLowerCase()} in stock.`);
+  if (c.newQuantity < 0) throw new AppError(409, m("Only {a} in stock", { a: { q: item.quantity, u: item.unit } }));
   const at = now();
   tx.update(col.items().doc(item.id), { quantity: c.newQuantity, updatedAt: at });
   // create() fails if this movement already exists, so a change can never be applied twice.
@@ -128,7 +129,7 @@ export async function createItem(actor: Actor, input: z.infer<typeof newItemSche
         itemKey: `${opId}_${iso(at)}_${movementId}`,
       });
     }
-    addLog(tx, actor, "item.created", opId, `Added ${data.name} (${data.sku})`);
+    addLog(tx, actor, "item.created", opId, m("Added {name} ({sku})", { name: data.name, sku: data.sku }));
   });
   return { id: opId };
 }
@@ -151,8 +152,9 @@ export async function updateItem(actor: Actor, id: string, data: z.infer<typeof 
     attachPhotos(tx, photos, data.departmentIds);
     if (!changedPhoto && old.photoId) tx.update(col.photos().doc(old.photoId), { departmentIds: data.departmentIds });
     notifyIfLower(tx, recipients, { ...data, id }, old, { quantity: old.quantity, minStock: data.minStock });
-    const minNote = data.minStock !== old.minStock ? `, minimum ${old.minStock} to ${data.minStock}` : "";
-    addLog(tx, actor, "item.updated", id, `Edited ${data.name} (${data.sku})${minNote}`);
+    addLog(tx, actor, "item.updated", id, data.minStock !== old.minStock
+      ? m("Edited {name} ({sku}), minimum {from} to {to}", { name: data.name, sku: data.sku, from: old.minStock, to: data.minStock })
+      : m("Edited {name} ({sku})", { name: data.name, sku: data.sku }));
     return changedPhoto ? old.photoId : null;
   });
   if (replaced) await deletePhoto(replaced).catch(console.error);
@@ -171,7 +173,7 @@ export async function setMinimum(actor: Actor, id: string, minStock: number) {
     if (minStock === old.minStock) return;
     tx.update(ref, { minStock, updatedAt: now() });
     notifyIfLower(tx, recipients, old, old, { quantity: old.quantity, minStock });
-    addLog(tx, actor, "item.minimum", id, `${old.name}: minimum ${old.minStock} to ${minStock} ${old.unit.toLowerCase()}`);
+    addLog(tx, actor, "item.minimum", id, m("{name}: minimum {from} to {a}", { name: old.name, from: old.minStock, a: { q: minStock, u: old.unit } }));
   });
 }
 
@@ -181,9 +183,9 @@ export async function deleteItem(actor: Actor, id: string) {
     const doc = await tx.get(ref);
     if (!doc.exists) throw notFound("Item");
     const open = await tx.get(col.requests().where("itemId", "==", id).where("open", "==", true).limit(1));
-    if (!open.empty) throw new AppError(409, `Finish restock request ${open.docs[0].get("code")} first. It is still open for this item.`);
+    if (!open.empty) throw new AppError(409, m("Finish restock request {code} first. It is still open for this item.", { code: open.docs[0].get("code") }));
     tx.delete(ref);
-    addLog(tx, actor, "item.deleted", id, `Deleted ${doc.get("name")} (${doc.get("sku")}) with ${doc.get("quantity")} in stock`);
+    addLog(tx, actor, "item.deleted", id, m("Deleted {name} ({sku}) with {n} in stock", { name: doc.get("name"), sku: doc.get("sku"), n: doc.get("quantity") }));
     return doc.get("photoId") as string | null;
   });
   if (photoId) await deletePhoto(photoId).catch(console.error);
@@ -222,7 +224,7 @@ export async function recordMovement(actor: Actor, input: z.infer<typeof movemen
     const entered = input.type === "ADJUSTMENT" ? input.newQuantity : input.quantity;
     checkAmount(item.unit, entered, input.type === "ADJUSTMENT" ? "newQuantity" : "quantity");
     if (input.type === "STOCK_OUT" && entered > item.quantity) {
-      throw invalid("quantity", item.quantity === 0 ? "This item is out of stock" : `Only ${item.quantity} ${item.unit.toLowerCase()} in stock`);
+      throw invalid("quantity", item.quantity === 0 ? "This item is out of stock" : m("Only {a} in stock", { a: { q: item.quantity, u: item.unit } }));
     }
     if (input.type === "ADJUSTMENT" && entered === item.quantity) throw invalid("newQuantity", "This is already the current quantity");
     const newQuantity =
@@ -232,14 +234,14 @@ export async function recordMovement(actor: Actor, input: z.infer<typeof movemen
       departmentName: departments.find((d) => d.id === departmentId)?.name ?? "",
       notes: input.notes, transactionDate: input.type === "STOCK_IN" ? input.transactionDate : iso(now()).slice(0, 10),
     }, recipients);
-    addLog(tx, actor, LOG_ACTION[input.type], item.id, `${item.name}: ${item.quantity} to ${newQuantity} ${item.unit.toLowerCase()}`);
+    addLog(tx, actor, LOG_ACTION[input.type], item.id, m("{name}: {from} to {a}", { name: item.name, from: item.quantity, a: { q: newQuantity, u: item.unit } }));
     return { newQuantity };
   });
 }
 
 export async function listMovements(actor: Actor, q: { cursor: string | null; itemId?: string; type?: string; departmentId?: string; search?: string }) {
-  const filter = (m: Movement) =>
-    (!q.type || m.type === q.type) && (!q.search || `${m.itemName} ${m.userName}`.toLowerCase().includes(q.search.toLowerCase()));
+  const filter = (x: Movement) =>
+    (!q.type || x.type === q.type) && (!q.search || `${x.itemName} ${x.userName}`.toLowerCase().includes(q.search.toLowerCase()));
   const common = { collection: col.movements(), cursor: q.cursor, map: toMovement, filter };
   if (q.itemId) {
     const doc = await col.items().doc(q.itemId).get();
@@ -257,16 +259,16 @@ export async function listMovements(actor: Actor, q: { cursor: string | null; it
 export async function remindDepartment(actor: Actor, itemId: string) {
   const { item, openRequests } = await getItem(actor, itemId);
   if (item.status === "IN_STOCK") throw new AppError(409, "This item is back above its minimum.");
-  if (openRequests.length) throw new AppError(409, `Request ${openRequests[0].code} is already open for this item.`);
+  if (openRequests.length) throw new AppError(409, m("Request {code} is already open for this item.", { code: openRequests[0].code }));
   const to = inDepartments(await activeRecipients(), item.departmentIds);
   if (!to.length) throw new AppError(409, "No active staff are assigned to this item's department yet.");
   await commit((batch) => {
     notify(batch, to, {
-    title: `Please request a restock of ${item.name}`,
-    body: `${actor.name} noticed there are ${item.quantity} ${item.unit.toLowerCase()} left.`,
+    title: m("Please request a restock of {item}", { item: item.name }),
+    body: m("{name} noticed there is {a} left.", { name: actor.name, a: { q: item.quantity, u: item.unit } }),
     link: `/requests/new?item=${item.id}`, kind: item.status === "OUT_OF_STOCK" ? "out" : "low",
   });
-  addLog(batch, actor, "stock.reminder", item.id, `Asked the department to restock ${item.name}`);
+  addLog(batch, actor, "stock.reminder", item.id, m("Asked the department to restock {item}", { item: item.name }));
   });
   return { reminded: to.length };
 }

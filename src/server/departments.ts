@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import type { departmentSchema, categorySchema } from "@/lib/schemas";
+import { m } from "@/lib/i18n";
 import { isStaff, type Category, type Department, type Meta, type Settings } from "@/lib/types";
 import type { Actor } from "./auth";
 import { AppError, invalid, notFound } from "./errors";
@@ -62,7 +63,7 @@ export async function saveDepartment(actor: Actor, id: string | null, data: z.in
   const ref = id ? col.departments().doc(id) : col.departments().doc();
   const batch = db().batch();
   batch.set(ref, { ...data, updatedAt: now() }, { merge: true });
-  addLog(batch, actor, id ? "department.updated" : "department.created", ref.id, `${id ? "Updated" : "Created"} department ${data.name}`);
+  addLog(batch, actor, id ? "department.updated" : "department.created", ref.id, m(id ? "Updated department {name}" : "Created department {name}", { name: { t: data.name } }));
   await batch.commit();
   return { id: ref.id };
 }
@@ -81,7 +82,7 @@ export async function deleteDepartment(actor: Actor, id: string) {
     if (!users.empty) throw new AppError(409, "This department still has users. Move them first.");
     if (!requests.empty) throw new AppError(409, "This department still has open restock requests.");
     tx.delete(ref);
-    addLog(tx, actor, "department.deleted", id, `Deleted department ${doc.get("name")}`);
+    addLog(tx, actor, "department.deleted", id, m("Deleted department {name}", { name: { t: doc.get("name") } }));
   });
 }
 
@@ -94,7 +95,7 @@ export async function saveCategory(actor: Actor, id: string | null, data: z.infe
   const ref = id ? col.categories().doc(id) : col.categories().doc();
   const batch = db().batch();
   batch.set(ref, { ...data, updatedAt: now() }, { merge: true });
-  addLog(batch, actor, id ? "category.updated" : "category.created", ref.id, `${id ? "Renamed category to" : "Created category"} ${data.name}`);
+  addLog(batch, actor, id ? "category.updated" : "category.created", ref.id, m(id ? "Renamed category to {name}" : "Created category {name}", { name: { t: data.name } }));
   await batch.commit();
   return { id: ref.id };
 }
@@ -106,6 +107,6 @@ export async function deleteCategory(actor: Actor, id: string) {
     const used = await tx.get(col.items().where("categoryId", "==", id).limit(1));
     if (!used.empty) throw new AppError(409, "Items still use this category. Move them to another one first.");
     tx.delete(ref);
-    addLog(tx, actor, "category.deleted", id, `Deleted category ${doc.get("name")}`);
+    addLog(tx, actor, "category.deleted", id, m("Deleted category {name}", { name: { t: doc.get("name") } }));
   });
 }

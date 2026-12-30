@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { ChartColumn, ChevronRight, CircleCheck, ClipboardList, PackageCheck, PackageMinus, PackageOpen, PackagePlus, Plus, TriangleAlert, Truck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -21,8 +22,8 @@ import type { Dashboard } from "@/server/reports";
 export default function DashboardPage() {
   const { me, isStaff } = useMeta();
   const { data, error, mutate } = useApi<Dashboard>("/api/dashboard", { refreshInterval: 120_000 });
-  const [greeting, setGreeting] = useState("Hello");
-  useEffect(() => { const h = new Date().getHours(); setGreeting(h < 11 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"); }, []);
+  const [greeting, setGreeting] = useState(t("Hello"));
+  useEffect(() => { const h = new Date().getHours(); setGreeting(h < 11 ? t("Good morning") : h < 18 ? t("Good afternoon") : t("Good evening")); }, []);
   return (
     <>
       <h1 className="mb-5 text-[28px] leading-tight font-bold tracking-tight md:text-[32px]"><span className="block text-base font-medium tracking-normal text-muted-foreground">{greeting}</span>{me.name}</h1>
@@ -44,16 +45,16 @@ function Health({ d }: { d: Dashboard }) {
   const { items, inStock, low, out } = d.counts;
   const need = low + out;
   const parts = [
-    { label: "In stock", n: inStock, color: "bg-mint", href: "/inventory?status=IN_STOCK" },
-    { label: "Low", n: low, color: "bg-[#f4b740]", href: "/inventory?status=LOW_STOCK" },
-    { label: "Out", n: out, color: "bg-[#ff8d7c]", href: "/inventory?status=OUT_OF_STOCK" },
+    { label: t("In stock"), n: inStock, color: "bg-mint", href: "/inventory?status=IN_STOCK" },
+    { label: t("Low"), n: low, color: "bg-[#f4b740]", href: "/inventory?status=LOW_STOCK" },
+    { label: t("Out"), n: out, color: "bg-[#ff8d7c]", href: "/inventory?status=OUT_OF_STOCK" },
   ];
   return (
     <section className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[28px] bg-brand p-6 text-white shadow-card sm:p-7">
       <Logo bare className="pointer-events-none absolute -right-8 -bottom-10 w-56 opacity-[0.13]" />
       <div className="relative">
-        <p className="text-[15px] text-white/80">{items === 1 ? "1 item" : `${formatNumber(items)} items`} in inventory</p>
-        <h2 className="mt-1 max-w-[15ch] text-[30px] leading-[1.15] font-bold tracking-tight sm:text-4xl">{items === 0 ? "Ready for your first item" : need === 0 ? "Everything is well stocked" : `${need} ${need === 1 ? "item needs" : "items need"} restocking`}</h2>
+        <p className="text-[15px] text-white/80">{items === 1 ? t("1 item in inventory") : t("{n} items in inventory", { n: items })}</p>
+        <h2 className="mt-1 max-w-[15ch] text-[30px] leading-[1.15] font-bold tracking-tight sm:text-4xl">{items === 0 ? t("Ready for your first item") : need === 0 ? t("Everything is well stocked") : need === 1 ? t("1 item needs restocking") : t("{n} items need restocking", { n: need })}</h2>
       </div>
       <div className="relative">
         <div className="flex h-3 gap-1" aria-hidden>
@@ -72,16 +73,16 @@ function Shortcuts({ d }: { d: Dashboard }) {
   const c = d.counts;
   const list: { href: string; label: string; icon: LucideIcon; count?: number }[] = isStaff
     ? [
-        { href: "/usage", label: "Record usage", icon: PackageMinus }, { href: "/requests/new", label: "Request restock", icon: PackagePlus },
-        { href: "/receiving", label: "Confirm received", icon: PackageOpen, count: c.sending }, { href: "/receiving", label: "Mark stocked", icon: PackageCheck, count: c.received },
+        { href: "/usage", label: t("Record usage"), icon: PackageMinus }, { href: "/requests/new", label: t("Request restock"), icon: PackagePlus },
+        { href: "/receiving", label: t("Confirm received"), icon: PackageOpen, count: c.sending }, { href: "/receiving", label: t("Mark stocked"), icon: PackageCheck, count: c.received },
       ]
     : [
-        ...(isAdmin ? [{ href: "/inventory/new", label: "Add item", icon: Plus }] : [{ href: "/deliveries", label: "Deliveries", icon: Truck, count: c.sending }]),
-        { href: "/requests", label: "Review requests", icon: ClipboardList, count: c.pending }, { href: "/low-stock", label: "Low stock", icon: TriangleAlert },
-        ...(isAdmin ? [{ href: "/users", label: "Manage users", icon: Users }] : [{ href: "/reports", label: "Reports", icon: ChartColumn }]),
+        ...(isAdmin ? [{ href: "/inventory/new", label: t("Add item"), icon: Plus }] : [{ href: "/deliveries", label: t("Deliveries"), icon: Truck, count: c.sending }]),
+        { href: "/requests", label: t("Review requests"), icon: ClipboardList, count: c.pending }, { href: "/low-stock", label: t("Low Stock"), icon: TriangleAlert },
+        ...(isAdmin ? [{ href: "/users", label: t("Manage users"), icon: Users }] : [{ href: "/reports", label: t("Reports"), icon: ChartColumn }]),
       ];
   return (
-    <nav aria-label="Shortcuts" className="grid grid-cols-4 gap-2 lg:grid-cols-2 lg:gap-4">
+    <nav aria-label={t("Shortcuts")} className="grid grid-cols-4 gap-2 lg:grid-cols-2 lg:gap-4">
       {list.map((a) => (
         <Link key={a.label} href={a.href} className="group flex flex-col items-center gap-2.5 text-center text-[13px] leading-tight font-medium lg:items-start lg:justify-between lg:rounded-3xl lg:bg-card lg:p-5 lg:text-left lg:text-base lg:font-semibold lg:shadow-card">
           <span className="relative grid size-16 place-items-center rounded-[22px] bg-card text-primary shadow-card transition-colors group-hover:bg-primary group-hover:text-white lg:size-13 lg:rounded-2xl lg:bg-primary-soft lg:shadow-none">
@@ -98,14 +99,14 @@ function Shortcuts({ d }: { d: Dashboard }) {
 function Section({ title, href, link, children, className }: { title: string; href?: string; link?: string; children: React.ReactNode; className?: string }) {
   return (
     <section className={cn("min-w-0", className)}>
-      <div className="mb-3 flex min-h-7 items-center justify-between gap-3"><h2 className="text-lg font-bold tracking-tight">{title}</h2>{href && <Link href={href} className="flex items-center rounded-lg text-[15px] font-semibold text-primary hover:underline">{link ?? "See all"}<ChevronRight className="size-4" aria-hidden /></Link>}</div>
+      <div className="mb-3 flex min-h-7 items-center justify-between gap-3"><h2 className="text-lg font-bold tracking-tight">{title}</h2>{href && <Link href={href} className="flex items-center rounded-lg text-[15px] font-semibold text-primary hover:underline">{link ?? t("See all")}<ChevronRight className="size-4" aria-hidden /></Link>}</div>
       {children}
     </section>
   );
 }
 
 function Pipeline({ d }: { d: Dashboard }) {
-  const steps = [["Pending", d.counts.pending, "PENDING"], ["Approved", d.counts.approved, "APPROVED"], ["Sending", d.counts.sending, "SENDING"], ["Received", d.counts.received, "RECEIVED"]] as const;
+  const steps = [[t("Pending"), d.counts.pending, "PENDING"], [t("Approved"), d.counts.approved, "APPROVED"], [t("Sending"), d.counts.sending, "SENDING"], [t("Received"), d.counts.received, "RECEIVED"]] as const;
   return (
     <Card className="grid grid-cols-4 p-2">
       {steps.map(([label, n, s]) => (
@@ -123,31 +124,31 @@ function ManagementView({ d }: { d: Dashboard }) {
   const c = d.counts;
   return (
     <>
-      <Section title="Restock requests" href="/requests">
+      <Section title={t("Restock requests")} href="/requests">
         <div className="grid gap-3">
           <Pipeline d={d} />
           {toProcess.length > 0 && <Card><ul className="divide-y">{toProcess.map((r) => <RequestRow key={r.id} request={r} action={<RequestActions request={r} size="sm" />} />)}</ul></Card>}
         </div>
       </Section>
-      <Section title="Stock levels" href="/low-stock" link="Low stock"><LevelsCard d={d} /></Section>
+      <Section title={t("Stock levels")} href="/low-stock" link={t("Low Stock")}><LevelsCard d={d} /></Section>
       <div className="grid gap-7 lg:grid-cols-2 lg:gap-5">
-        <Section title="Departments" {...(isAdmin ? { href: "/departments", link: "Manage" } : {})}>
+        <Section title={t("Departments")} {...(isAdmin ? { href: "/departments", link: t("Manage") } : {})}>
           <Card className="grid gap-6 p-5">
             {d.departments.map((x) => (
               <Link key={x.id} href={`/inventory?department=${x.id}`} className="group grid gap-2">
-                <span className="flex justify-between gap-3"><span className="font-semibold group-hover:text-primary">{x.name}</span><span className="nums text-muted-foreground">{x.items} {x.items === 1 ? "item" : "items"}</span></span>
+                <span className="flex justify-between gap-3"><span className="font-semibold group-hover:text-primary">{t(x.name)}</span><span className="nums text-muted-foreground">{x.items === 1 ? t("1 item") : t("{n} items", { n: x.items })}</span></span>
                 <span className="flex h-2.5 gap-1" aria-hidden>
                   {x.items === 0 ? <span className="flex-1 rounded-full bg-muted" /> : ([["ok", "bg-ok-fill"], ["low", "bg-low-fill"], ["out", "bg-out-fill"]] as const).map(([k, color]) => x[k] > 0 && <span key={k} className={cn("rounded-full", color)} style={{ flex: x[k] }} />)}
                 </span>
-                <span className="nums text-sm text-muted-foreground">{x.ok} in stock, {x.low} low, {x.out} out</span>
+                <span className="nums text-sm text-muted-foreground">{t("{ok} in stock, {low} low, {out} out", { ok: x.ok, low: x.low, out: x.out })}</span>
               </Link>
             ))}
-            {isAdmin && <p className="nums border-t pt-4 text-sm text-muted-foreground">{c.departments} departments, {c.users} active users, {formatNumber(c.quantity)} units in total</p>}
+            {isAdmin && <p className="nums border-t pt-4 text-sm text-muted-foreground">{t("{d} departments, {u} active users, {n} units in total", { d: c.departments, u: c.users ?? 0, n: c.quantity })}</p>}
           </Card>
         </Section>
-        <Section title="Last 14 days"><Card className="p-5"><MovementChart data={d.chart} /></Card></Section>
-        <Activity title="Recent activity" rows={d.recentMovements} href="/movements" />
-        <Section title={isAdmin ? "Recently stocked" : "Latest requests"} href="/requests?status=ALL" link="History"><RequestList rows={isAdmin ? d.recentlyStocked : d.recentRequests} empty={isAdmin ? "Completed deliveries will show here." : "Requests from departments will show here."} /></Section>
+        <Section title={t("Last 14 days")}><Card className="p-5"><MovementChart data={d.chart} /></Card></Section>
+        <Activity title={t("Recent activity")} rows={d.recentMovements} href="/movements" />
+        <Section title={isAdmin ? t("Recently stocked") : t("Latest requests")} href="/requests?status=ALL" link={t("History")}><RequestList rows={isAdmin ? d.recentlyStocked : d.recentRequests} empty={isAdmin ? t("Completed deliveries will show here.") : t("Requests from departments will show here.")} /></Section>
       </div>
     </>
   );
@@ -157,35 +158,35 @@ function StaffView({ d }: { d: Dashboard }) {
   const arriving = d.openRequests.filter((r) => r.status === "SENDING" || r.status === "RECEIVED");
   return (
     <>
-      {arriving.length > 0 && <Section title="Deliveries to confirm"><Card><ul className="divide-y">{arriving.map((r) => <RequestRow key={r.id} request={r} action={<RequestActions request={r} size="sm" />} />)}</ul></Card></Section>}
-      <Section title="Department requests" href="/requests"><Pipeline d={d} /></Section>
+      {arriving.length > 0 && <Section title={t("Deliveries to confirm")}><Card><ul className="divide-y">{arriving.map((r) => <RequestRow key={r.id} request={r} action={<RequestActions request={r} size="sm" />} />)}</ul></Card></Section>}
+      <Section title={t("Department requests")} href="/requests"><Pipeline d={d} /></Section>
       {d.attention.length > 0 && (
-        <Section title="Needs restocking" href="/low-stock">
+        <Section title={t("Needs restocking")} href="/low-stock">
           <Card><ul className="py-1.5">
             {d.attention.map((i) => (
               <li key={i.id} className="flex items-center gap-3.5 px-5 py-2.5">
                 <Photo id={i.photoId} alt="" className="size-12 shrink-0" />
-                <Link href={`/inventory/${i.id}`} className="min-w-0 flex-1"><span className="block truncate font-semibold">{i.name}</span><span className="nums mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"><StockBadge status={i.status} />{amount(i.quantity, i.unit)} left</span></Link>
-                {i.hasOpenRequest ? <span className="text-sm font-medium text-muted-foreground">Requested</span> : <Button asChild size="sm" variant="soft"><Link href={`/requests/new?item=${i.id}`}>Request</Link></Button>}
+                <Link href={`/inventory/${i.id}`} className="min-w-0 flex-1"><span className="block truncate font-semibold">{i.name}</span><span className="nums mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"><StockBadge status={i.status} />{t("{a} left", { a: amount(i.quantity, i.unit) })}</span></Link>
+                {i.hasOpenRequest ? <span className="text-sm font-medium text-muted-foreground">{t("Requested")}</span> : <Button asChild size="sm" variant="soft"><Link href={`/requests/new?item=${i.id}`}>{t("Request")}</Link></Button>}
               </li>
             ))}
           </ul></Card>
         </Section>
       )}
       <div className="grid gap-7 lg:grid-cols-2 lg:gap-5">
-        <Section title="Stock levels" href="/inventory" link="All items"><LevelsCard d={d} /></Section>
-        <Activity title="Recently used" rows={d.recentUsage} />
+        <Section title={t("Stock levels")} href="/inventory" link={t("All items")}><LevelsCard d={d} /></Section>
+        <Activity title={t("Recently used")} rows={d.recentUsage} />
       </div>
     </>
   );
 }
 
 const LevelsCard = ({ d }: { d: Dashboard }) => (
-  <Card>{d.levels.length ? <div className="p-5"><StockLevels rows={d.levels} /></div> : <Empty icon={CircleCheck} title="No stock levels yet">Add items with a minimum to see how they compare.</Empty>}</Card>
+  <Card>{d.levels.length ? <div className="p-5"><StockLevels rows={d.levels} /></div> : <Empty icon={CircleCheck} title={t("No stock levels yet")}>{t("Add items with a minimum to see how they compare.")}</Empty>}</Card>
 );
 const RequestList = ({ rows, empty }: { rows: Dashboard["openRequests"]; empty: string }) => (
-  <Card>{rows.length ? <ul className="divide-y">{rows.map((r) => <RequestRow key={r.id} request={r} />)}</ul> : <Empty title="Nothing here yet">{empty}</Empty>}</Card>
+  <Card>{rows.length ? <ul className="divide-y">{rows.map((r) => <RequestRow key={r.id} request={r} />)}</ul> : <Empty title={t("Nothing here yet")}>{empty}</Empty>}</Card>
 );
 const Activity = ({ title, rows, href }: { title: string; rows: Dashboard["recentMovements"]; href?: string }) => (
-  <Section title={title} href={href}><Card>{rows.length ? <MovementFeed rows={rows} /> : <Empty title="No activity yet">Stock changes will show here.</Empty>}</Card></Section>
+  <Section title={title} href={href}><Card>{rows.length ? <MovementFeed rows={rows} /> : <Empty title={t("No activity yet")}>{t("Stock changes will show here.")}</Empty>}</Card></Section>
 );
