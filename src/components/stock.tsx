@@ -21,7 +21,7 @@ export function StockGauge({ item, showLabels }: { item: Pick<Item, "quantity" |
   const at = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   return (
     <div role="img" aria-label={`${amount(item.quantity, item.unit)} in stock, minimum ${formatNumber(item.minStock)}`}>
-      <div className="relative h-2.5 rounded-full bg-[#e3e9f0] print:border">
+      <div className="relative h-2.5 rounded-full bg-[#e1e9e3] print:border">
         <div className={cn("h-full rounded-full transition-[width] duration-500", STOCK[item.status].fill)} style={{ width: at(item.quantity) }} />
         {item.minStock > 0 && <div className="absolute -top-1 -bottom-1 w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ left: at(item.minStock) }} />}
       </div>
@@ -36,10 +36,10 @@ export function StockGauge({ item, showLabels }: { item: Pick<Item, "quantity" |
 
 const REQUEST: Record<RequestStatus, { pill: string; icon: LucideIcon }> = {
   PENDING: { pill: "bg-low-soft text-low", icon: CircleDashed },
-  APPROVED: { pill: "bg-primary-soft text-primary", icon: ThumbsUp },
+  APPROVED: { pill: "bg-[#e4ecfb] text-[#2a56ad]", icon: ThumbsUp },
   REJECTED: { pill: "bg-out-soft text-out", icon: CircleX },
   SENDING: { pill: "bg-[#ece8fb] text-[#5434b8]", icon: Truck },
-  RECEIVED: { pill: "bg-[#ddf3f1] text-[#0b655a]", icon: PackageOpen },
+  RECEIVED: { pill: "bg-[#dcf1f3] text-[#0d5f6b]", icon: PackageOpen },
   STOCKED: { pill: "bg-ok-soft text-ok", icon: PackageCheck },
 };
 export function RequestBadge({ status }: { status: RequestStatus }) {

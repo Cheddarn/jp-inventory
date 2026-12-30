@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { before, test } from "node:test";
 import sharp from "sharp";
 
@@ -117,8 +119,8 @@ test("only Admin can change master records, users and settings", async () => {
     await c.denied(403, "GET", "/api/users");
     await c.denied(403, "PUT", `/api/users/${users.physio}`, { name: "Me", role: "admin", departmentId: null, active: true });
     await c.denied(403, "GET", "/api/activity");
-    await c.denied(403, "PUT", "/api/settings", { clinicName: "x", defaultMinStock: 1, timezone: "UTC" });
-    await c.denied(403, "POST", "/api/departments", { name: "x", staffRole: "cleaning", description: "" });
+    await c.denied(403, "PUT", "/api/settings", { clinicName: "x", timezone: "UTC" });
+    await c.denied(403, "POST", "/api/departments", { name: "x", code: "XX", head: "", phone: "", location: "", staffRole: "cleaning", description: "" });
     await c.denied(403, "POST", "/api/movements", { type: "ADJUSTMENT", opId: randomUUID(), itemId: gel, newQuantity: 99, notes: "x" });
     await c.denied(403, "POST", "/api/movements", { type: "STOCK_IN", opId: randomUUID(), itemId: gel, quantity: 5, transactionDate: TODAY, notes: "" });
   }
@@ -317,6 +319,108 @@ test("paging walks the whole history without gaps", async () => {
   assert.ok(seen.size > 40);
 });
 
+test("push notifications reach the right phones, encrypted, and dead phones are forgotten", async () => {
+  const ece = createRequire(import.meta.url)("http_ece");
+  const received = [];
+  const service = createServer((req, res) => {
+    const parts = [];
+    req.on("data", (c) => parts.push(c)).on("end", () => { received.push({ url: req.url, headers: req.headers, body: Buffer.concat(parts) }); res.writeHead(req.url === "/gone" ? 410 : 201).end(); });
+  });
+  await new Promise((r) => service.listen(9210, "127.0.0.1", r));
+  try {
+    const phone = (path) => {
+      const key = createECDH("prime256v1"); key.generateKeys(); const auth = randomBytes(16);
+      return { key, auth, sub: { endpoint: `http://127.0.0.1:9210${path}`, keys: { p256dh: key.getPublicKey("base64url"), auth: auth.toString("base64url") } } };
+    };
+    const read = (p, m) => JSON.parse(ece.decrypt(m.body, { version: "aes128gcm", privateKey: p.key, authSecret: p.auth }).toString());
+    const waitFor = async (n) => { for (let i = 0; i < 60 && received.length < n; i++) await new Promise((r) => setTimeout(r, 50)); assert.equal(received.length, n); };
+    const [mia, pia, gone] = [phone("/manager"), phone("/physio"), phone("/gone")];
+    await anon.denied(401, "POST", "/api/push", mia.sub);
+    await manager.denied(422, "POST", "/api/push", { ...mia.sub, endpoint: "https://internal.example/steal" });
+    await manager.ok("POST", "/api/push", mia.sub);
+    await manager.ok("POST", "/api/push", gone.sub);
+    await physio.ok("POST", "/api/push", pia.sub);
+    const { id, code } = await request(physio, gel, 3);
+    await waitFor(2);
+    const got = received.find((m) => m.url === "/manager");
+    assert.deepEqual(read(mia, got), { title: `New request ${code}`, body: "Physiotherapy needs 3 bottles of Ultrasound gel.", link: `/requests/${id}`, tag: `/requests/${id}` });
+    assert.match(got.headers.authorization, /^vapid t=.+, k=.+/);
+    received.length = 0;
+    await manager.ok("POST", `/api/requests/${id}`, act("approve"));
+    await waitFor(1);
+    assert.equal(read(pia, received[0]).title, `${code} is approved`);
+    received.length = 0;
+    assert.equal((await manager.ok("POST", "/api/push/test")).delivered, 1, "the 410 phone was removed");
+    await manager.ok("DELETE", "/api/push", { endpoint: mia.sub.endpoint });
+    assert.equal((await manager.ok("POST", "/api/push/test")).delivered, 0);
+    await manager.ok("POST", `/api/requests/${id}`, act("send"));
+  } finally { service.close(); }
+});
+
+test("each item has its own minimum, which only Admin can set", async () => {
+  const id = await makeItem({ name: "Foam roller", quantity: 6, minStock: 2, unit: "Pieces" });
+  for (const c of [manager, physio]) await c.denied(403, "PUT", `/api/items/${id}/minimum`, { minStock: 1 });
+  await admin.denied(422, "PUT", `/api/items/${id}/minimum`, { minStock: -1 });
+  await admin.denied(422, "PUT", `/api/items/${id}/minimum`, { minStock: 1.5 });
+  await admin.ok("PUT", `/api/items/${id}/minimum`, { minStock: 6 });
+  assert.equal((await admin.ok("GET", `/api/items/${id}`)).item.status, "LOW_STOCK");
+  assert.ok((await notices(manager)).some((n) => n.title === "Foam roller is running low"));
+});
+
+test("department master data is saved and codes are unique", async () => {
+  const data = { name: "Hydrotherapy", code: "hyd", staffRole: "physiotherapist", head: "Dr. Sari", phone: "+62 61 555 0100", location: "Floor 2", description: "" };
+  const { id } = await admin.ok("POST", "/api/departments", data);
+  const saved = (await admin.ok("GET", "/api/meta")).departments.find((d) => d.id === id);
+  assert.deepEqual([saved.code, saved.head, saved.phone, saved.location], ["HYD", "Dr. Sari", "+62 61 555 0100", "Floor 2"]);
+  await admin.denied(422, "POST", "/api/departments", { ...data, name: "Other" });
+  await admin.ok("DELETE", `/api/departments/${id}`);
+});
+
+test("sign-in lasts a year, can't be forged, and ends when the password changes", async () => {
+  const c = await signIn("manager@test.dev", P);
+  const r = await fetch(`${APP}/api/session`, { method: "DELETE", headers: { origin: APP } });
+  assert.match(r.headers.get("set-cookie"), /session=;/);
+  const [payload, mac] = c.cookie.slice(8).split(".");
+  const [uid, at, renewed] = JSON.parse(Buffer.from(payload, "base64url"));
+  assert.ok(Date.now() - at < 60_000 && renewed === at && uid === users.manager);
+  const forged = new Client();
+  forged.cookie = `session=${Buffer.from(JSON.stringify([(await admin.ok("GET", "/api/meta")).me.id, at, renewed])).toString("base64url")}.${mac}`;
+  await forged.denied(401, "GET", "/api/users");
+  await admin.ok("PUT", `/api/users/${users.manager}`, { name: "Maya Manager", role: "manager", departmentId: null, active: true, password: "New-clinic-pass-2" });
+  await c.denied(401, "GET", "/api/items");
+  assert.equal((await signIn("manager@test.dev", "New-clinic-pass-2")).session.status, 200);
+});
+
+test("demo data loads consistently and comes out without touching real records", async () => {
+  const everything = async () => ({ items: (await admin.ok("GET", "/api/items")).map((i) => i.id).sort(), users: (await admin.ok("GET", "/api/users")).map((u) => u.id).sort() });
+  const before = await everything();
+  await physio.denied(403, "POST", "/api/demo");
+  const demo = await admin.ok("POST", "/api/demo");
+  await admin.denied(409, "POST", "/api/demo");
+  assert.equal(demo.users.length, 4);
+  assert.equal(demo.photos, 16);
+  const items = (await admin.ok("GET", "/api/items")).filter((i) => !before.items.includes(i.id));
+  assert.equal(items.length, 16);
+  for (const i of items) {
+    const rows = (await admin.ok("GET", `/api/movements?item=${i.id}`)).rows;
+    assert.equal(rows[0].newQuantity, i.quantity, i.name);
+    rows.forEach((m, n) => {
+      assert.ok(m.previousQuantity >= 0 && Math.abs(m.previousQuantity + m.change - m.newQuantity) < 0.001, i.name);
+      if (rows[n + 1]) assert.equal(rows[n + 1].newQuantity, m.previousQuantity, `${i.name} history has a gap`);
+    });
+  }
+  const staff = await signIn("physio@jadephysio.example", demo.password);
+  assert.equal(staff.session.status, 200);
+  const tape = items.find((i) => i.sku === "PT-GEL-250");
+  await staff.ok("POST", "/api/movements", use(tape.id, 1)); // real use of a demo item is cleaned up too
+  assert.ok((await staff.ok("GET", "/api/requests?open=1")).length >= 4);
+  await admin.ok("DELETE", "/api/demo");
+  assert.deepEqual(await everything(), before);
+  assert.equal((await staff.call("GET", "/api/items")).status, 401);
+  assert.ok(!(await admin.ok("GET", "/api/movements")).rows.some((m) => items.some((i) => i.id === m.itemId)));
+  assert.ok(!(await admin.ok("GET", "/api/requests")).rows.some((r) => items.some((i) => i.id === r.itemId)));
+});
+
 test("role changes and deactivation apply immediately", async () => {
   await admin.ok("PUT", `/api/users/${users.physio2}`, { name: "Paul Physio", role: "cleaning", departmentId: "cleaning", active: true });
   await physio2.denied(403, "GET", `/api/items/${gel}`);
@@ -326,3 +430,4 @@ test("role changes and deactivation apply immediately", async () => {
   await cleaner.ok("DELETE", "/api/session");
   assert.equal((await cleaner.call("GET", "/api/items")).status, 401);
 });
+

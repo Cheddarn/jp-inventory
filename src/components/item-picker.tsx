@@ -21,7 +21,7 @@ export function ItemPicker({ items, onPick, disabled }: { items: Item[]; onPick:
           <ul className="divide-y">
             {rows.map((i) => (
               <li key={i.id}>
-                <button type="button" disabled={disabled?.(i)} onClick={() => onPick(i)} className="flex min-h-[76px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors enabled:hover:bg-background disabled:cursor-not-allowed disabled:opacity-60 sm:px-5">
+                <button type="button" disabled={disabled?.(i)} onClick={() => onPick(i)} className="flex min-h-[76px] w-full items-center gap-3 px-5 py-3 text-left transition-colors enabled:hover:bg-background disabled:cursor-not-allowed disabled:opacity-60 sm:px-5">
                   <Photo id={i.photoId} alt="" className="size-14 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="line-clamp-2 font-semibold">{i.name}</span><span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="nums text-[15px] text-muted-foreground">{amount(i.quantity, i.unit)} left</span>{i.status !== "IN_STOCK" && <StockBadge status={i.status} />}</span></span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

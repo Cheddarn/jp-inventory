@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, listDepartments } from "./departments";
 import { AppError, invalid, notFound } from "./errors";
 import { auth, col, db, iso, now } from "./firebase";
 import { addLog } from "./logs";
+import { forgetDevices } from "./push";
 
 export async function listUsers(): Promise<UserRow[]> {
   const snap = await col.users().get();
@@ -77,7 +78,7 @@ export async function updateUser(actor: Actor, id: string, input: z.infer<typeof
     displayName: input.name, disabled: !input.active, ...(input.password ? { password: input.password } : {}),
   }).catch(explainAuthError);
   await auth().setCustomUserClaims(id, { role: input.role, departmentId });
-  if (input.password || !input.active) await auth().revokeRefreshTokens(id);
+  if (input.password || !input.active) await Promise.all([auth().revokeRefreshTokens(id), forgetDevices(id)]);
 }
 
 export async function renameSelf(actor: Actor, name: string) {
@@ -106,8 +107,8 @@ export async function claimFirstAdmin(uid: string, email: string, displayName: s
     const at = now();
     tx.create(lock, { at, by: uid });
     tx.create(col.users().doc(uid), { name, email: email.toLowerCase(), role: "admin", departmentId: null, active: true, createdAt: at, lastLoginAt: null });
-    tx.set(col.departments().doc("physiotherapy"), { name: "Physiotherapy", staffRole: "physiotherapist", description: "", updatedAt: at });
-    tx.set(col.departments().doc("cleaning"), { name: "Cleaning Service", staffRole: "cleaning", description: "", updatedAt: at });
+    tx.set(col.departments().doc("physiotherapy"), { name: "Physiotherapy", code: "PHY", staffRole: "physiotherapist", description: "", updatedAt: at });
+    tx.set(col.departments().doc("cleaning"), { name: "Cleaning Service", code: "CLN", staffRole: "cleaning", description: "", updatedAt: at });
     for (const c of STARTER_CATEGORIES) tx.set(col.categories().doc(), { name: c, updatedAt: at });
     tx.set(col.system().doc("settings"), { ...DEFAULT_SETTINGS, timezone });
     addLog(tx, { id: uid, name, role: "admin", departmentId: null, departmentName: "" }, "system.setup", null, "Set up the clinic");

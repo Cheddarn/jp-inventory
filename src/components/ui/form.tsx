@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 import { allowsDecimals, round2 } from "@/lib/types";
 
 const control =
-  "w-full rounded-lg border border-input bg-card px-3.5 text-base placeholder:text-muted-foreground/70 transition-colors hover:border-[#a9b7c7] focus-visible:border-primary aria-[invalid=true]:border-out disabled:bg-muted disabled:text-muted-foreground";
+  "w-full rounded-xl border border-transparent bg-muted px-4 text-base placeholder:text-muted-foreground/75 transition-colors hover:bg-[#e8eee9] focus-visible:border-primary focus-visible:bg-card aria-[invalid=true]:border-out aria-[invalid=true]:bg-out-soft disabled:text-muted-foreground";
 
 export const Input = ({ className, ...p }: React.ComponentProps<"input">) => <input className={cn(control, "h-12 md:h-11", className)} {...p} />;
 export const Textarea = ({ className, ...p }: React.ComponentProps<"textarea">) => <textarea rows={3} className={cn(control, "py-3", className)} {...p} />;
-export const Select = ({ className, ...p }: React.ComponentProps<"select">) => <select className={cn(control, "h-12 md:h-11", className)} {...p} />;
+export const Select = ({ className, ...p }: React.ComponentProps<"select">) => <select className={cn(control, "select h-12 md:h-11", className)} {...p} />;
 
 /** Label, control, hint and error, wired together for screen readers. */
 export function Field({ label, hint, error, optional, className, children }: {
@@ -20,7 +20,7 @@ export function Field({ label, hint, error, optional, className, children }: {
   const note = error ?? hint;
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
-      <label htmlFor={id} className="text-[15px] font-semibold">
+      <label htmlFor={id} className="text-[15px] font-medium">
         {label}{optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
       </label>
       {children({ id, "aria-invalid": Boolean(error), "aria-describedby": note ? `${id}-note` : undefined })}
@@ -40,7 +40,7 @@ export function QuantityInput({ value, onChange, unit, min = 0, ...props }: {
     const n = toNumber(value);
     onChange(String(Math.max(min, round2((Number.isNaN(n) ? 0 : n) + d))));
   };
-  const side = "grid size-12 shrink-0 place-items-center rounded-lg border border-input bg-card hover:bg-muted active:bg-border";
+  const side = "grid size-12 shrink-0 place-items-center rounded-xl bg-muted hover:bg-[#e3eae4] active:scale-95 transition-transform";
   return (
     <div className="flex items-center gap-2">
       <button type="button" className={side} onClick={() => step(-1)} aria-label="One less"><Minus className="size-5" /></button>

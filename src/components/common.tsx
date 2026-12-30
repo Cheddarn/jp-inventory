@@ -12,10 +12,10 @@ export function PageHeader({ title, description, action, back }: { title: string
       {back && <Link href={back.href} className="-ml-1.5 mb-1 inline-flex h-10 items-center gap-1 rounded-lg pr-2 text-[15px] font-medium text-muted-foreground hover:text-foreground print:hidden"><ChevronLeft className="size-5" aria-hidden />{back.label}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[26px] leading-tight font-bold tracking-tight md:text-[28px]">{title}</h1>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">{title}</h1>
           {description && <div className="mt-1 max-w-[65ch] text-muted-foreground">{description}</div>}
         </div>
-        {action && <div className="flex flex-wrap gap-2 print:hidden">{action}</div>}
+        {action && <div className="flex flex-wrap items-center gap-2 print:hidden [&_.bg-muted]:bg-card [&_.bg-muted]:shadow-card">{action}</div>}
       </div>
     </div>
   );
@@ -24,7 +24,7 @@ export function PageHeader({ title, description, action, back }: { title: string
 export function Empty({ title, children, icon: Icon = Inbox, action }: { title: string; children?: React.ReactNode; icon?: LucideIcon; action?: React.ReactNode }) {
   return (
     <div className="grid justify-items-center gap-1.5 px-6 py-12 text-center">
-      <Icon className="mb-1 size-9 text-[#8d9bad]" strokeWidth={1.5} aria-hidden />
+      <Icon className="mb-1 size-9 text-[#86998c]" strokeWidth={1.5} aria-hidden />
       <p className="font-semibold">{title}</p>
       {children && <p className="max-w-[44ch] text-muted-foreground">{children}</p>}
       {action && <div className="mt-3">{action}</div>}
@@ -48,7 +48,7 @@ export function SearchInput({ value, onChange, placeholder, className }: { value
   return (
     <div className={cn("relative", className)}>
       <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="pl-11" />
+      <Input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="bg-card pl-11 shadow-card" />
     </div>
   );
 }
@@ -58,8 +58,8 @@ export function Chips<T extends string>({ value, onChange, options, label }: { v
     <div role="group" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[15px] font-semibold transition-colors md:h-9 md:text-sm",
-            value === o.value ? "border-foreground bg-foreground text-white" : "border-input bg-card hover:bg-muted")}>
+          className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors md:h-9 md:text-sm",
+            value === o.value ? "bg-primary text-white" : "bg-card shadow-card hover:bg-muted")}>
           {o.label}{o.count !== undefined && <span className={cn("nums", value === o.value ? "text-white/75" : "text-muted-foreground")}>{o.count}</span>}
         </button>
       ))}
@@ -79,8 +79,8 @@ export function DataTable<T>({ rows, columns, rowKey, title, aside, mobile }: {
     <>
       <div className="hidden overflow-x-auto md:block print:block print:overflow-visible">
         <table className="w-full text-left text-[15px] print:text-[11px]">
-          <thead className="border-b text-sm text-muted-foreground print:text-[11px]">
-            <tr>{columns.map((c) => <th key={c.label} scope="col" className={cn("px-4 py-3 font-semibold whitespace-nowrap first:pl-5 last:pr-5 print:px-1.5 print:py-1", c.numeric && "text-right")}>{c.label}</th>)}</tr>
+          <thead className="text-sm text-muted-foreground print:text-[11px]">
+            <tr>{columns.map((c) => <th key={c.label} scope="col" className={cn("px-4 pt-3 pb-2 font-medium whitespace-nowrap first:pl-5 last:pr-5 print:px-1.5 print:py-1", c.numeric && "text-right")}>{c.label}</th>)}</tr>
           </thead>
           <tbody className="divide-y">
             {rows.map((r, i) => (

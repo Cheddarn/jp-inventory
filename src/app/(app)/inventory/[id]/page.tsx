@@ -60,7 +60,7 @@ function ItemView({ item, openRequests }: Detail) {
             {isAdmin && <div className="grid grid-cols-2 gap-2.5"><Button onClick={() => setAction("STOCK_IN")}>Add stock</Button><Button variant="outline" onClick={() => setAction("STOCK_OUT")} disabled={item.quantity === 0}>Record usage</Button><Button variant="outline" className="col-span-2" onClick={() => setAction("ADJUSTMENT")}>Adjust quantity</Button></div>}
             {isStaff && <div className="grid grid-cols-2 gap-2.5"><Button onClick={() => setAction("STOCK_OUT")} disabled={item.quantity === 0}>Record usage</Button><Button asChild variant="outline"><Link href={`/requests/new?item=${item.id}`}>Request restock</Link></Button></div>}
             {openRequests.map((r) => (
-              <Link key={r.id} href={`/requests/${r.id}`} className="flex min-h-12 items-center gap-2.5 rounded-lg bg-primary-soft px-3.5 py-2 text-[15px] font-medium text-primary hover:bg-[#dbe7fb]"><ClipboardList className="size-5 shrink-0" aria-hidden />{r.code} is {REQUEST_LABEL[r.status].toLowerCase()}</Link>
+              <Link key={r.id} href={`/requests/${r.id}`} className="flex min-h-12 items-center gap-2.5 rounded-lg bg-primary-soft px-3.5 py-2 text-[15px] font-medium text-primary hover:bg-[#d3e8d8]"><ClipboardList className="size-5 shrink-0" aria-hidden />{r.code} is {REQUEST_LABEL[r.status].toLowerCase()}</Link>
             ))}
           </div>
         </Card>

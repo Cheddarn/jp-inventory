@@ -62,7 +62,7 @@ function Form({ user, onDone }: { user: UserRow | null; onDone: () => void }) {
       <Field label="Role" error={errors.role} hint={self ? "You can't change your own role" : undefined}>{(p) => <Select {...p} disabled={self} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>}</Field>
       {isStaff(f.role) && <Field label="Department" error={errors.departmentId}>{(p) => <Select {...p} value={departmentId ?? ""} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>{choices.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>}</Field>}
       <Field label={user ? "New password" : "Temporary password"} optional={Boolean(user)} error={errors.password} hint={user ? "Leave empty to keep the current one. Changing it signs them out." : "At least 8 characters. They can change it under Profile."}>{(p) => <Input {...p} type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}</Field>
-      {user && !self && <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-3.5"><input type="checkbox" className="size-5 accent-primary" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Active, can sign in</label>}
+      {user && !self && <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-muted px-4"><input type="checkbox" className="size-5 accent-primary" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Active, can sign in</label>}
       <Button type="submit" busy={busy}>{user ? "Save changes" : "Add user"}</Button>
     </form>
   );

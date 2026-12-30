@@ -13,12 +13,12 @@ import { Field, Input, QuantityInput, Select, Textarea, toNumber } from "./ui/fo
 
 export function ItemForm({ item }: { item?: Item }) {
   const router = useRouter();
-  const { departments, categories, settings } = useMeta();
+  const { departments, categories } = useMeta();
   const [opId] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({
     name: item?.name ?? "", sku: item?.sku ?? "", categoryId: item?.categoryId ?? "", description: item?.description ?? "",
     unit: item?.unit ?? "Pieces", location: item?.location ?? "", departmentIds: item?.departmentIds ?? ([] as string[]),
-    minStock: String(item?.minStock ?? settings.defaultMinStock), quantity: "0", photoId: item?.photoId ?? null,
+    minStock: item ? String(item.minStock) : "", quantity: "0", photoId: item?.photoId ?? null,
   });
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const { busy, errors, submit } = useSubmit();
@@ -49,7 +49,7 @@ export function ItemForm({ item }: { item?: Item }) {
           <legend className="mb-1.5 text-[15px] font-semibold">Departments that use it</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {departments.map((d) => (
-              <label key={d.id} className="flex h-12 cursor-pointer items-center gap-3 rounded-lg border border-input px-3.5 has-checked:border-primary has-checked:bg-primary-soft">
+              <label key={d.id} className="flex h-12 cursor-pointer items-center gap-3 rounded-xl bg-muted px-4 has-checked:bg-primary-soft has-checked:font-semibold has-checked:text-primary">
                 <input type="checkbox" className="size-5 accent-primary" checked={f.departmentIds.includes(d.id)} onChange={(e) => set({ departmentIds: e.target.checked ? [...f.departmentIds, d.id] : f.departmentIds.filter((x) => x !== d.id) })} />{d.name}
               </label>
             ))}
@@ -59,7 +59,7 @@ export function ItemForm({ item }: { item?: Item }) {
         <Field label="Unit" error={errors.unit}>{(p) => <Select {...p} value={f.unit} onChange={(e) => set({ unit: e.target.value as Item["unit"] })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</Select>}</Field>
         <Field label="Storage location" optional error={errors.location}>{(p) => <Input {...p} value={f.location} placeholder="Cabinet A, shelf 2" onChange={(e) => set({ location: e.target.value })} />}</Field>
         {!item && <Field label="Quantity in stock now" error={errors.quantity}>{(p) => <QuantityInput {...p} value={f.quantity} onChange={(quantity) => set({ quantity })} unit={f.unit} />}</Field>}
-        <Field label="Minimum stock level" error={errors.minStock} hint="At or below this, the item counts as low and alerts go out">{(p) => <QuantityInput {...p} value={f.minStock} onChange={(minStock) => set({ minStock })} unit={f.unit} />}</Field>
+        <Field label="Minimum stock level" error={errors.minStock} hint="Set this for each item. At or below it, the item counts as low and alerts go out.">{(p) => <QuantityInput {...p} value={f.minStock} onChange={(minStock) => set({ minStock })} unit={f.unit} />}</Field>
         <Field label="Description" optional error={errors.description} className="sm:col-span-2">{(p) => <Textarea {...p} value={f.description} onChange={(e) => set({ description: e.target.value })} />}</Field>
         {item && <p className="text-sm text-muted-foreground sm:col-span-2">To change the quantity, use Add stock, Record usage or Adjust on the item page. Every change is kept in its history.</p>}
       </Card>

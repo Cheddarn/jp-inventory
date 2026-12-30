@@ -10,7 +10,9 @@ import { addLog } from "./logs";
 export async function listDepartments(): Promise<Department[]> {
   const snap = await col.departments().get();
   return snap.docs
-    .map((d) => ({ id: d.id, name: d.get("name"), staffRole: d.get("staffRole"), description: d.get("description") ?? "" }))
+    .map((d) => ({ id: d.id, name: d.get("name"), staffRole: d.get("staffRole"), description: d.get("description") ?? "",
+      code: d.get("code") ?? "", head: d.get("head") ?? "", phone: d.get("phone") ?? "", location: d.get("location") ?? "",
+    }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 export async function departmentName(id: string | null | undefined): Promise<string> {
@@ -21,12 +23,11 @@ export async function listCategories(): Promise<Category[]> {
   return snap.docs.map((d) => ({ id: d.id, name: d.get("name") })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export const DEFAULT_SETTINGS: Settings = { clinicName: "Jade Physio", defaultMinStock: 5, timezone: "Asia/Jakarta" };
+export const DEFAULT_SETTINGS: Settings = { clinicName: "Jade Physio", timezone: "Asia/Jakarta" };
 export async function getSettings(): Promise<Settings> {
   const d = (await col.system().doc("settings").get()).data();
   return {
     clinicName: d?.clinicName ?? DEFAULT_SETTINGS.clinicName,
-    defaultMinStock: d?.defaultMinStock ?? DEFAULT_SETTINGS.defaultMinStock,
     timezone: d?.timezone ?? DEFAULT_SETTINGS.timezone,
   };
 }
@@ -51,6 +52,7 @@ export async function saveDepartment(actor: Actor, id: string | null, data: z.in
   if (all.some((d) => d.id !== id && d.name.toLowerCase() === data.name.toLowerCase())) {
     throw invalid("name", "A department with this name already exists");
   }
+  if (all.some((d) => d.id !== id && d.code === data.code)) throw invalid("code", "Another department already uses this code");
   const existing = id ? all.find((d) => d.id === id) : null;
   if (id && !existing) throw notFound("Department");
   if (existing && existing.staffRole !== data.staffRole) {

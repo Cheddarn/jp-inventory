@@ -5,9 +5,9 @@ import { useState } from "react";
 import { Button } from "./button";
 import { cn } from "@/lib/utils";
 
-const overlay = "fixed inset-0 z-50 bg-[#14233b]/45 animate-fade";
+const overlay = "fixed inset-0 z-50 bg-[#13251c]/45 animate-fade";
 const panel =
-  "fixed z-50 bg-card shadow-lift animate-sheet inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6";
+  "fixed z-50 bg-card shadow-lift animate-sheet inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[28px] p-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:p-6";
 
 /** Slides up from the bottom on phones, sits in the middle on larger screens. */
 export function Dialog({ open, onOpenChange, title, description, children, className }: {
@@ -23,7 +23,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
               <D.Title className="text-xl font-bold">{title}</D.Title>
               {description && <D.Description asChild><div className="mt-1 text-[15px] text-muted-foreground">{description}</div></D.Description>}
             </div>
-            <D.Close className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" aria-label="Close"><X className="size-5" /></D.Close>
+            <D.Close className="-mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-[#e3eae4]" aria-label="Close"><X className="size-5" /></D.Close>
           </div>
           {children}
         </D.Content>

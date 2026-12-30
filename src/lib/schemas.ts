@@ -29,6 +29,7 @@ export const itemSchema = z.object({
   location: text(120),
   photoId: id.nullable(),
 });
+export const minimumSchema = z.object({ minStock: level });
 export const newItemSchema = itemSchema.extend({ quantity: level, opId });
 
 export const stockInSchema = z.object({
@@ -59,7 +60,9 @@ export const transitionSchema = z.discriminatedUnion("action", [
 export const internalNoteSchema = z.object({ note: required("A note", 500) });
 
 export const departmentSchema = z.object({
-  name: required("Department name", 60), staffRole: z.enum(["physiotherapist", "cleaning"]), description: text(200),
+  name: required("Department name", 60), staffRole: z.enum(["physiotherapist", "cleaning"]), description: text(500),
+  code: text(10).toUpperCase().regex(/^[A-Z0-9-]{2,10}$/, "Use 2 to 10 letters, numbers or dashes"),
+  head: text(80), phone: text(30).regex(/^[+\d ()-]*$/, "Use only numbers, spaces and + - ( )"), location: text(120),
 });
 export const categorySchema = z.object({ name: required("Category name", 60) });
 
@@ -74,10 +77,15 @@ export const editUserSchema = z.object({
 });
 export const profileSchema = z.object({ name: required("Name", 80) });
 
+export const pushSchema = z.object({
+  endpoint: z.url().max(1000),
+  keys: z.object({ p256dh: z.string().regex(/^[\w-]{80,100}=*$/), auth: z.string().regex(/^[\w-]{16,40}=*$/) }),
+});
+
 const timezone = z.string().max(60).refine((tz) => {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; }
 }, "Choose a valid time zone");
-export const settingsSchema = z.object({ clinicName: required("Clinic name", 60), defaultMinStock: level, timezone });
+export const settingsSchema = z.object({ clinicName: required("Clinic name", 60), timezone });
 export const sessionSchema = z.object({ idToken: z.string().min(1).max(5000), timezone: timezone.catch("Asia/Jakarta") });
 
 /** Flattens zod errors to { field: message } for forms. */

@@ -14,6 +14,7 @@ import { addLog } from "./logs";
 import { activeRecipients, inDepartments, management, notify } from "./notifications";
 import { pageQuery } from "./paging";
 import { attachPhotos, checkPhotos } from "./photos";
+import { transact } from "./push";
 
 export function toRequest(id: string, d: DocumentData, actor: Pick<Actor, "role">): RestockRequest {
   const r: RestockRequest = {
@@ -37,7 +38,7 @@ export async function createRequest(actor: Actor, input: z.infer<typeof newReque
   const [recipients, departments] = await Promise.all([activeRecipients(), listDepartments()]);
   const ref = col.requests().doc(input.opId);
   const counterRef = col.system().doc("request_counter");
-  return db().runTransaction(async (tx) => {
+  return transact(async (tx) => {
     const [existing, itemDoc, counter] = await Promise.all([tx.get(ref), tx.get(col.items().doc(input.itemId)), tx.get(counterRef)]);
     if (existing.exists) {
       if (existing.get("requestedBy") !== actor.id) throw forbidden();
@@ -88,7 +89,7 @@ export async function transitionRequest(actor: Actor, id: string, input: z.infer
   }
   const recipients = await activeRecipients();
   const ref = col.requests().doc(id);
-  return db().runTransaction(async (tx) => {
+  return transact(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) throw notFound("Request");
     const r = toRequest(id, doc.data()!, actor);

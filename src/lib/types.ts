@@ -78,9 +78,12 @@ export interface Me {
 }
 export interface UserRow extends Me { active: boolean; createdAt: string; lastLoginAt: string | null }
 
-export interface Department { id: string; name: string; staffRole: StaffRole; description: string }
+export interface Department {
+  id: string; name: string; staffRole: StaffRole; description: string;
+  code: string; head: string; phone: string; location: string;
+}
 export interface Category { id: string; name: string }
-export interface Settings { clinicName: string; defaultMinStock: number; timezone: string }
+export interface Settings { clinicName: string; timezone: string }
 export interface Meta { me: Me; departments: Department[]; categories: Category[]; settings: Settings }
 
 export interface Item {

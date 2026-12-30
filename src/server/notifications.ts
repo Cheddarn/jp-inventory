@@ -3,6 +3,7 @@ import type { DocumentData } from "firebase-admin/firestore";
 import { isManagement, stockStatus, type Notification, type StockStatus } from "@/lib/types";
 import { col, db, iso, now } from "./firebase";
 import type { Writer } from "./logs";
+import { outboxes } from "./outbox";
 import { pageQuery } from "./paging";
 
 export interface Recipient { id: string; management: boolean; departmentId: string | null }
@@ -23,6 +24,7 @@ export function notify(w: Writer, to: Recipient[], n: { title: string; body: str
     if (r.id === exceptUserId) continue;
     const ref = col.notifications().doc();
     w.set(ref, { ...n, userId: r.id, read: false, createdAt: at, userKey: `${r.id}_${iso(at)}_${ref.id}` });
+    outboxes.get(w)?.push({ userId: r.id, title: n.title, body: n.body, link: n.link });
   }
 }
 

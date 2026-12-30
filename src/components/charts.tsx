@@ -3,11 +3,11 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Too
 import { formatNumber } from "@/lib/client";
 import type { Report } from "@/lib/types";
 
-const IN = "#0f9d8a", OUT = "#1f5fd0", GRID = "#e3e9f0", INK = "#566479";
+const IN = "#2a8a5c", OUT = "#b8903b", GRID = "#e1e9e3", INK = "#52655a";
 const tick = { fill: INK, fontSize: 13 };
 const day = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00`));
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-const tip = { contentStyle: { borderRadius: 10, border: "1px solid #dde4ec", fontSize: 14 }, cursor: { fill: "#edf1f6" }, isAnimationActive: false } as const;
+const tip = { contentStyle: { borderRadius: 10, border: "1px solid #dbe4dd", fontSize: 14 }, cursor: { fill: "#e9efea" }, isAnimationActive: false } as const;
 
 export function MovementChart({ data }: { data: { day: string; in: number; out: number }[] }) {
   return (
@@ -42,7 +42,7 @@ export function ReportChart({ chart }: { chart: NonNullable<Report["chart"]> }) 
           <XAxis dataKey="name" tickFormatter={label} tick={tick} tickLine={false} axisLine={{ stroke: GRID }} minTickGap={24} />
           <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
           <Tooltip {...tip} labelFormatter={(l) => day(String(l))} />
-          <Bar dataKey="value" name={chart.unit} fill={OUT} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+          <Bar dataKey="value" name={chart.unit} fill={IN} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer></div>
     );
@@ -51,11 +51,11 @@ export function ReportChart({ chart }: { chart: NonNullable<Report["chart"]> }) 
     <div style={{ height: chart.data.length * 38 + 12 }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={chart.data} layout="vertical" margin={{ top: 0, right: 44, left: 0, bottom: 0 }} accessibilityLayer>
         <XAxis type="number" hide domain={[0, "dataMax"]} />
-        <YAxis type="category" dataKey="name" width={138} tick={{ ...tick, fill: "#14233b" }} tickFormatter={label} tickLine={false} axisLine={false} interval={0} />
+        <YAxis type="category" dataKey="name" width={138} tick={{ ...tick, fill: "#13251c" }} tickFormatter={label} tickLine={false} axisLine={false} interval={0} />
         <Tooltip {...tip} />
         <Bar dataKey="value" name={chart.unit} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
-          {chart.data.map((d) => <Cell key={d.name} fill={OUT} />)}
-          <LabelList dataKey="value" position="right" fill="#14233b" fontSize={13} formatter={(v) => formatNumber(Number(v))} />
+          {chart.data.map((d) => <Cell key={d.name} fill={IN} />)}
+          <LabelList dataKey="value" position="right" fill="#13251c" fontSize={13} formatter={(v) => formatNumber(Number(v))} />
         </Bar>
       </BarChart>
     </ResponsiveContainer></div>

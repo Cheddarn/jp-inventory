@@ -1,5 +1,4 @@
 "use client";
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,16 +13,16 @@ import { Dialog } from "./ui/dialog";
 import { Field, Input, QuantityInput, Textarea, toNumber } from "./ui/form";
 
 export function RequestRow({ request: r, action }: { request: RestockRequest; action?: React.ReactNode }) {
+  const { isStaff } = useMeta();
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5 sm:px-5">
-      <Link href={`/requests/${r.id}`} className="group flex min-w-0 flex-1 basis-64 items-center gap-3">
-        <Photo id={r.itemPhotoId} alt={r.itemName} className="size-14 shrink-0" />
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+      <Link href={`/requests/${r.id}`} className="group flex min-w-0 flex-1 basis-64 items-start gap-3.5">
+        <Photo id={r.itemPhotoId} alt="" className="size-13 shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold group-hover:text-primary">{r.itemName}</span>
-          <span className="block text-[15px]"><span className="nums">{amount(r.quantityReceived ?? r.quantityRequested, r.unit)}</span> {r.quantityReceived !== null ? "received" : "requested"}</span>
-          <span className="block truncate text-sm text-muted-foreground">{r.code}, {r.departmentName}, {timeAgo(r.updatedAt)}</span>
+          <span className="flex items-start justify-between gap-2"><span className="line-clamp-2 leading-snug font-semibold group-hover:text-primary">{r.itemName}</span><RequestBadge status={r.status} /></span>
+          <span className="mt-0.5 block text-[15px]"><span className="nums">{amount(r.quantityReceived ?? r.quantityRequested, r.unit)}</span> {r.quantityReceived !== null ? "received" : "requested"}{isStaff ? "" : `, ${r.departmentName}`}</span>
+          <span className="block text-sm text-muted-foreground">{r.code}, {timeAgo(r.updatedAt)}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1"><RequestBadge status={r.status} />{!action && <ChevronRight className="hidden size-5 text-muted-foreground sm:block" aria-hidden />}</span>
       </Link>
       {action && <div className="w-full sm:w-auto [&>button]:w-full">{action}</div>}
     </li>

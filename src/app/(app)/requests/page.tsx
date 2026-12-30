@@ -56,7 +56,7 @@ function History() {
   const pages = usePages<RestockRequest>(`/api/requests?${new URLSearchParams({ search: q, status, department })}`);
   return (
     <>
-      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto] [&>select]:bg-card [&>select]:shadow-card">
         <SearchInput value={search} onChange={setSearch} placeholder="Search item, person or request number" />
         <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any status</option>{REQUEST_STATUSES.map((s) => <option key={s} value={s}>{REQUEST_LABEL[s]}</option>)}</Select>
         {!isStaff && <Select aria-label="Department" value={department} onChange={(e) => setDepartment(e.target.value)}><option value="">All departments</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>}

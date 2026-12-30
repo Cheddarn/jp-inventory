@@ -12,18 +12,11 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const FORMATS = new Set(["jpeg", "png", "webp"]);
 const path = (id: string, size: "full" | "thumb") => `photos/${id}/${size}.webp`;
 
-/** Re-encodes every upload: proves it really is an image, strips GPS data, and makes a small list version. */
-export async function uploadPhoto(actor: Actor, file: File, kind: string) {
-  if (!PHOTO_KINDS.includes(kind as PhotoKind)) throw new AppError(422, "Unknown photo type.");
-  if (kind === "product" && actor.role !== "admin") throw forbidden("Only an Admin can change product photos.");
-  if (actor.role === "manager") throw forbidden("Managers don't upload photos.");
-  if (file.size > MAX_BYTES) throw new AppError(413, "This photo is larger than 4 MB. Choose a smaller one.");
-  const input = Buffer.from(await file.arrayBuffer());
+/** Makes and stores the full and list versions of a picture, and returns its new id. */
+export async function storeImage(input: Buffer): Promise<string> {
   let full: Buffer, thumb: Buffer;
   try {
-    const image = sharp(input, { limitInputPixels: 50_000_000 });
-    if (!FORMATS.has((await image.metadata()).format ?? "")) throw new Error("format");
-    const upright = image.rotate();
+    const upright = sharp(input, { limitInputPixels: 50_000_000 }).rotate();
     [full, thumb] = await Promise.all([
       upright.clone().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer(),
       upright.clone().resize(320, 320, { fit: "cover" }).webp({ quality: 72 }).toBuffer(),
@@ -40,6 +33,19 @@ export async function uploadPhoto(actor: Actor, file: File, kind: string) {
     console.error(e);
     throw new AppError(502, "The photo could not be stored. Check that Firebase Storage is turned on, then try again.");
   }
+  return id;
+}
+
+/** Re-encodes every upload: proves it really is an image, strips GPS data, and makes a small list version. */
+export async function uploadPhoto(actor: Actor, file: File, kind: string) {
+  if (!PHOTO_KINDS.includes(kind as PhotoKind)) throw new AppError(422, "Unknown photo type.");
+  if (kind === "product" && actor.role !== "admin") throw forbidden("Only an Admin can change product photos.");
+  if (actor.role === "manager") throw forbidden("Managers don't upload photos.");
+  if (file.size > MAX_BYTES) throw new AppError(413, "This photo is larger than 4 MB. Choose a smaller one.");
+  const input = Buffer.from(await file.arrayBuffer());
+  const format = await sharp(input, { limitInputPixels: 50_000_000 }).metadata().then((m) => m.format, () => undefined);
+  if (!format || !FORMATS.has(format)) throw new AppError(415, "Use a JPG, PNG or WEBP photo.");
+  const id = await storeImage(input);
   await col.photos().doc(id).set({ kind, uploadedBy: actor.id, departmentIds: [], attached: false, createdAt: now() });
   return { id, kind: kind as PhotoKind };
 }

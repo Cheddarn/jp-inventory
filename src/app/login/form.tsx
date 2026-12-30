@@ -27,7 +27,7 @@ export function LoginForm() {
       <Field label="Password">{(p) => <Input {...p} type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
       {error && <p role="alert" className="rounded-lg bg-out-soft px-3.5 py-3 text-[15px] font-medium text-out">{error}</p>}
       <Button type="submit" busy={busy}>Sign in</Button>
-      <button type="button" className="h-11 justify-self-start text-[15px] font-semibold text-primary hover:underline" onClick={async () => {
+      <button type="button" className="-my-2 h-11 justify-self-start text-[15px] font-semibold text-primary hover:underline" onClick={async () => {
         if (!email.trim()) return setError("Enter your email above first, then tap “Forgot password?” again.");
         setError("");
         try {
@@ -35,6 +35,7 @@ export function LoginForm() {
           toast.success("If that email has an account, a reset link is on its way.");
         } catch (err) { setError((err as Error).message); }
       }}>Forgot password?</button>
+      <p className="border-t pt-5 text-[15px] text-muted-foreground">Need an account? Ask your clinic&apos;s Admin to add you.</p>
     </form>
   );
 }

@@ -50,6 +50,7 @@ export const col = {
   requests: () => db().collection("restock_requests"),
   notifications: () => db().collection("notifications"),
   logs: () => db().collection("activity_logs"),
+  push: () => db().collection("push_subscriptions"),
   photos: () => db().collection("photos"),
   system: () => db().collection("system"),
 };

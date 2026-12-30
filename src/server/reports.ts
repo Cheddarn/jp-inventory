@@ -205,7 +205,11 @@ export async function buildDashboard(actor: Actor) {
   const requests = (s: string) => open.filter((r) => r.status === s).length;
   const priority = { OUT_OF_STOCK: 0, LOW_STOCK: 1, IN_STOCK: 2 };
   const withOpenRequest = new Set(open.map((r) => r.itemId));
+  // Quantity against minimum, so boxes, bottles and liters can share one chart.
+  const levels = items.filter((i) => i.minStock > 0).sort((a, b) => a.quantity / a.minStock - b.quantity / b.minStock || a.name.localeCompare(b.name))
+    .slice(0, 10).map(({ id, name, quantity, minStock, unit, status: s }) => ({ id, name, quantity, minStock, unit, status: s }));
   return {
+    levels,
     counts: {
       items: items.length, quantity: round2(items.reduce((n, i) => n + i.quantity, 0)),
       inStock: status("IN_STOCK"), low: status("LOW_STOCK"), out: status("OUT_OF_STOCK"),

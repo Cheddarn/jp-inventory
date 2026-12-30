@@ -5,6 +5,7 @@ import type { Role } from "@/lib/types";
 import { fieldErrors } from "@/lib/schemas";
 import { requireActor, type Actor } from "./auth";
 import { AppError, forbidden } from "./errors";
+import { renewSession } from "./session";
 
 interface Context<A> { req: NextRequest; actor: A; params: Record<string, string>; query: URLSearchParams }
 type RouteArgs = { params: Promise<Record<string, string>> };
@@ -47,6 +48,7 @@ export function route(roles: Role[] | "any", fn: (c: Context<Actor>) => Promise<
   return (req: NextRequest, args: RouteArgs) =>
     run(req, async () => {
       const actor = await requireActor();
+      await renewSession();
       if (roles !== "any" && !roles.includes(actor.role)) throw forbidden();
       return fn({ req, actor, params: await args.params, query: req.nextUrl.searchParams });
     });

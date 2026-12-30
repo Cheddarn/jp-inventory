@@ -13,6 +13,7 @@ import { addLog } from "./logs";
 import { activeRecipients, inDepartments, notify, notifyIfLower } from "./notifications";
 import { pageQuery } from "./paging";
 import { attachPhotos, checkPhotos, deletePhoto } from "./photos";
+import { commit, transact } from "./push";
 
 export function toItem(id: string, d: DocumentData): Item {
   return {
@@ -137,7 +138,7 @@ export async function updateItem(actor: Actor, id: string, data: z.infer<typeof 
   await checkReferences(data);
   const recipients = await activeRecipients();
   const ref = col.items().doc(id);
-  const replaced = await db().runTransaction(async (tx) => {
+  const replaced = await transact(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) throw notFound("Item");
     const old = toItem(id, doc.data()!);
@@ -156,6 +157,22 @@ export async function updateItem(actor: Actor, id: string, data: z.infer<typeof 
   });
   if (replaced) await deletePhoto(replaced).catch(console.error);
   return { id };
+}
+
+/** Changes one item's minimum on its own, so it can be set from a list without opening the whole form. */
+export async function setMinimum(actor: Actor, id: string, minStock: number) {
+  const recipients = await activeRecipients();
+  await transact(async (tx) => {
+    const ref = col.items().doc(id);
+    const doc = await tx.get(ref);
+    if (!doc.exists) throw notFound("Item");
+    const old = toItem(id, doc.data()!);
+    checkAmount(old.unit, minStock, "minStock");
+    if (minStock === old.minStock) return;
+    tx.update(ref, { minStock, updatedAt: now() });
+    notifyIfLower(tx, recipients, old, old, { quantity: old.quantity, minStock });
+    addLog(tx, actor, "item.minimum", id, `${old.name}: minimum ${old.minStock} to ${minStock} ${old.unit.toLowerCase()}`);
+  });
 }
 
 export async function deleteItem(actor: Actor, id: string) {
@@ -191,7 +208,7 @@ export async function recordMovement(actor: Actor, input: z.infer<typeof movemen
     throw forbidden("Only an Admin can add or adjust stock directly. Request a restock instead.");
   }
   const [recipients, departments] = await Promise.all([activeRecipients(), listDepartments()]);
-  return db().runTransaction(async (tx) => {
+  return transact(async (tx) => {
     const movementRef = col.movements().doc(input.opId);
     const [done, doc] = await Promise.all([tx.get(movementRef), tx.get(col.items().doc(input.itemId))]);
     if (done.exists) {
@@ -243,13 +260,13 @@ export async function remindDepartment(actor: Actor, itemId: string) {
   if (openRequests.length) throw new AppError(409, `Request ${openRequests[0].code} is already open for this item.`);
   const to = inDepartments(await activeRecipients(), item.departmentIds);
   if (!to.length) throw new AppError(409, "No active staff are assigned to this item's department yet.");
-  const batch = db().batch();
-  notify(batch, to, {
+  await commit((batch) => {
+    notify(batch, to, {
     title: `Please request a restock of ${item.name}`,
     body: `${actor.name} noticed there are ${item.quantity} ${item.unit.toLowerCase()} left.`,
     link: `/requests/new?item=${item.id}`, kind: item.status === "OUT_OF_STOCK" ? "out" : "low",
   });
   addLog(batch, actor, "stock.reminder", item.id, `Asked the department to restock ${item.name}`);
-  await batch.commit();
+  });
   return { reminded: to.length };
 }

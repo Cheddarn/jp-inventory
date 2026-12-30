@@ -45,12 +45,24 @@ Next: **User Management** to add staff (not in the Firebase console, because the
 
 Every push to `main` redeploys automatically. After changing an environment variable, redeploy from Vercel's Deployments page.
 
+## Try it with demo data
+
+**Settings > Load demo data** adds 16 items with a month of history, restock requests at every step, and four staff accounts with a random password that is shown once. **Remove demo data** takes it all out again and leaves your own records alone.
+
+## Push notifications
+
+Each person turns them on for their own device under **Notifications**. On iPhone, add the app to the Home Screen first and open it from there. The signing keys are created automatically and stay in Firestore (`system/push`), where only the server can read them.
+
+## Signing in
+
+People can't register. An Admin creates every account under **User Management**, and the server refuses any other account. Sign-in lasts a year and renews itself. It ends when the person signs out, is deactivated, or their password changes. To also stop strangers from creating unused accounts in Firebase, turn off **Authentication > Settings > User actions > Enable create (sign-up)**.
+
 ## Who can do what
 
 | | Admin | Manager | Physiotherapist / Cleaning Service |
 | --- | --- | --- | --- |
 | See stock | All | All | Own department and shared items |
-| Edit items, minimums, categories, departments, users | Yes | | |
+| Edit items, minimum stock, departments, categories, users | Yes | | |
 | Add or adjust stock directly | Yes | | |
 | Record usage | Yes | | Own department |
 | Submit a restock request | For a department | Can ask a department to | Own department |
@@ -72,9 +84,9 @@ Stock goes up once, at STOCKED, by the quantity that actually arrived.
 - **Low-stock alerts** go out when an item drops into a worse status, not while it stays there. Creating an item that is already low doesn't send one.
 - **Photos** are shrunk on the phone, re-encoded on the server (which removes location data), and served only to people allowed to see them.
 - **No composite indexes are needed.** Lists sort on a prepared text key (`src/server/paging.ts`), so `firestore.indexes.json` is empty on purpose.
-- **Notifications** are in the app and refresh every minute. There is no email or push.
+- **Notifications** are saved in Firestore and pushed to devices only after the change they describe is saved. There is no email.
 
-Collections: `users`, `departments`, `categories`, `inventory_items`, `stock_movements`, `restock_requests`, `notifications`, `activity_logs`, plus `photos` (who may see each file) and `system` (settings and the request counter).
+Collections: `users`, `departments`, `categories`, `inventory_items`, `stock_movements`, `restock_requests`, `notifications`, `activity_logs`, plus `photos` (who may see each file), `push_subscriptions` (devices) and `system` (settings, keys and the request counter).
 
 ## Work on it locally
 

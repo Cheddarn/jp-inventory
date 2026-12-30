@@ -4,15 +4,18 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { ReportChart } from "@/components/charts";
 import { DataTable, Empty, Loaded, PageHeader } from "@/components/common";
+import { StockLevels } from "@/components/levels";
 import { useMeta } from "@/components/meta";
+import { PdfButton } from "@/components/pdf-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
 import { formatDate, formatDateTime, formatNumber, today, useApi } from "@/lib/client";
-import { REPORT_LABEL, REPORT_TYPES, type Report, type ReportType } from "@/lib/types";
+import { REPORT_LABEL, REPORT_TYPES, stockStatus, type Report, type ReportType } from "@/lib/types";
 
 const DATED: ReportType[] = ["movements", "usage", "requests", "activity"];
 const PAGE = 50;
+const stockRows = (r: Report) => r.rows.map((x) => ({ name: String(x.name), sku: String(x.sku), category: String(x.category), department: String(x.department), quantity: Number(x.quantity), minStock: Number(x.min), unit: String(x.unit), location: String(x.location) }));
 const daysAgo = (n: number) => new Intl.DateTimeFormat("en-CA").format(new Date(Date.now() - n * 86_400_000));
 
 function exportCsv(r: Report, name: string) {
@@ -29,7 +32,7 @@ function exportCsv(r: Report, name: string) {
 }
 
 export default function ReportsPage() {
-  const { isAdmin, departments, categories, settings } = useMeta();
+  const { me, isAdmin, departments, categories, settings } = useMeta();
   const [type, setType] = useState<ReportType>("inventory");
   const [from, setFrom] = useState(() => daysAgo(29));
   const [to, setTo] = useState(today);
@@ -41,11 +44,15 @@ export default function ReportsPage() {
   const { data, error, mutate, isValidating } = useApi<Report>(valid ? `/api/reports?${new URLSearchParams({ type, from, to, department, category: type === "activity" ? "" : category })}` : null);
   const report = data?.type === type ? data : undefined;
   const scope = [dated && `${formatDate(from || today())} to ${formatDate(to || today())}`, departments.find((d) => d.id === department)?.name ?? "All departments", categories.find((c) => c.id === category)?.name].filter(Boolean).join(", ");
+  const file = `${type}-${dated ? `${from}-to-${to}` : today()}`;
+  const heading = { clinicName: settings.clinicName, title: `${REPORT_LABEL[type]} report`, scope, by: me.name, file };
+  const levels = report && !dated ? stockRows(report).filter((r) => r.minStock > 0).sort((a, b) => a.quantity / a.minStock - b.quantity / b.minStock).slice(0, 12).map((r) => ({ ...r, status: stockStatus(r.quantity, r.minStock) })) : [];
   return (
     <>
       <PageHeader title="Reports" action={
         <>
-          <Button variant="outline" size="sm" disabled={!report?.rows.length} onClick={() => exportCsv(report!, `${type}-${dated ? `${from}-to-${to}` : today()}`)}><Download />Export CSV</Button>
+          <PdfButton variant="default" disabled={!report?.rows.length} make={(p) => (dated ? p.reportPdf(heading, report!) : p.stockPdf(heading, stockRows(report!)))} />
+          <Button variant="outline" size="sm" disabled={!report?.rows.length} onClick={() => exportCsv(report!, file)}><Download />CSV</Button>
           <Button variant="outline" size="sm" disabled={!report?.rows.length} onClick={() => { flushSync(() => setAll(true)); window.print(); }}><Printer />Print</Button>
         </>
       } />
@@ -62,13 +69,14 @@ export default function ReportsPage() {
           {(r) => (
             <div className="grid gap-5" aria-busy={isValidating}>
               {r.truncated && <p className="rounded-xl bg-low-soft px-4 py-3 text-[15px] font-medium text-low">This range has more than 5,000 records, so only the newest 5,000 are included. Choose a shorter range for a complete report.</p>}
+              {levels.length > 0 && <Card className="print:hidden"><CardHeader title="Stock compared with minimum" /><div className="px-5 pt-1 pb-5"><StockLevels rows={levels} /></div></Card>}
               {r.chart && <Card className="print:hidden"><CardHeader title={r.chart.title} /><div className="px-4 pt-1 pb-4 sm:px-5"><ReportChart chart={r.chart} /></div></Card>}
               <Card className="print:border-0">
                 <CardHeader title={`${formatNumber(r.rows.length)} ${r.rows.length === 1 ? "record" : "records"}`} className="print:hidden" />
                 <DataTable rows={all ? r.rows : r.rows.slice(0, PAGE)} rowKey={(_, i) => String(i)}
                   title={(row) => row[r.columns.some((c) => c.key === "name") ? "name" : r.columns.some((c) => c.key === "item") ? "item" : "description"]}
                   mobile={r.columns.filter((c) => !["name", "item", "description"].includes(c.key)).map((c) => c.label)}
-                  columns={r.columns.map((c) => ({ label: c.label, numeric: c.numeric, cell: (row: Report["rows"][number]) => { const v = row[c.key]; return typeof v === "number" ? formatNumber(v) : v; } }))} />
+                  columns={r.columns.map((c) => ({ label: c.label, numeric: c.numeric, className: ["sku", "status", "code", "at"].includes(c.key) ? "whitespace-nowrap" : undefined, cell: (row: Report["rows"][number]) => { const v = row[c.key]; return typeof v === "number" ? formatNumber(v) : v; } }))} />
                 {!all && r.rows.length > PAGE && <div className="border-t p-3 text-center print:hidden"><Button variant="ghost" onClick={() => setAll(true)}>Show all {formatNumber(r.rows.length)}</Button></div>}
               </Card>
             </div>

@@ -1,0 +1,174 @@
+"use client";
+import type { jsPDF } from "jspdf";
+import { STOCK_LABEL, stockStatus, type Report, type StockStatus } from "./types";
+import { formatNumber } from "./client";
+
+const BRAND = "#1b5c3d", MINT = "#c6f5b1", INK = "#13251c", SOFT = "#52655a", LINE = "#dbe4dd", TRACK = "#e1e9e3";
+const FILL: Record<StockStatus, string> = { IN_STOCK: "#2a8a5c", LOW_STOCK: "#e0940f", OUT_OF_STOCK: "#cf3a2f" };
+const TEXT: Record<StockStatus, string> = { IN_STOCK: BRAND, LOW_STOCK: "#8a5200", OUT_OF_STOCK: "#b02a20" };
+const CAP = 2.5, M = 14, FOOT = 16;
+
+export interface StockRow { name: string; sku: string; category: string; department: string; quantity: number; minStock: number; unit: string; location: string }
+interface Heading { clinicName: string; title: string; scope: string; by: string; file: string }
+interface Column { label: string; numeric?: boolean }
+
+async function base64(url: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("The PDF couldn't be prepared. Check your internet, then try again.");
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+
+/** A page with the brand header, plus the few drawing helpers every report shares. */
+async function open(h: Heading, landscape: boolean) {
+  const [{ jsPDF }, { default: autoTable }, regular, bold, logo] = await Promise.all([
+    import("jspdf"), import("jspdf-autotable"), base64("/fonts/regular.ttf"), base64("/fonts/bold.ttf"), base64("/icon-512.png"),
+  ]);
+  const doc: jsPDF = new jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true });
+  for (const [style, data] of [["normal", regular], ["bold", bold]] as const) {
+    doc.addFileToVFS(`${style}.ttf`, data);
+    doc.addFont(`${style}.ttf`, "Jakarta", style);
+  }
+  doc.setProperties({ title: `${h.clinicName}: ${h.title}`, creator: h.clinicName });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const text = (s: string, x: number, y: number, o: { size?: number; bold?: boolean; color?: string; align?: "left" | "right" | "center"; max?: number } = {}) => {
+    doc.setFont("Jakarta", o.bold ? "bold" : "normal").setFontSize(o.size ?? 9).setTextColor(o.color ?? INK);
+    let t = s;
+    if (o.max && doc.getTextWidth(t) > o.max) { while (t && doc.getTextWidth(`${t}…`) > o.max) t = t.slice(0, -1); t = `${t.trimEnd()}…`; }
+    doc.text(t, x, y, { align: o.align ?? "left" });
+  };
+  const bar = (x: number, y: number, w: number, height: number, color: string) => {
+    if (w <= 0) return;
+    const r = Math.min(height / 2, w / 2);
+    doc.setFillColor(color).roundedRect(x, y, w, height, r, r, "F");
+  };
+  const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" }).format(new Date());
+  doc.setFillColor(BRAND).rect(0, 0, W, 34, "F");
+  doc.addImage(logo, "PNG", M - 3, 5, 24, 24);
+  text(h.clinicName, M + 25, 13.5, { size: 10, bold: true, color: MINT });
+  text(h.title, M + 25, 21.5, { size: 17, bold: true, color: "#ffffff" });
+  text(h.scope, M + 25, 27.5, { size: 8.5, color: "#dcebe0", max: W - M * 2 - 25 });
+  const state = { y: 44 };
+  /** Starts a new page when the next block wouldn't fit. */
+  const need = (height: number) => { if (state.y + height > H - FOOT) { doc.addPage(); state.y = 18; } };
+  const section = (title: string, height: number) => { need(height + 9); text(title, M, state.y, { size: 11.5, bold: true }); state.y += 6.5; };
+  const finish = () => {
+    const pages = doc.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(LINE).setLineWidth(0.2).line(M, H - 11, W - M, H - 11);
+      text(`Made by ${h.by}, ${stamp}`, M, H - 6.5, { size: 7.5, color: SOFT });
+      text(`Page ${i} of ${pages}`, W - M, H - 6.5, { size: 7.5, color: SOFT, align: "right" });
+    }
+    doc.save(`${h.file}.pdf`);
+  };
+  const table = (columns: Column[], rows: (string | number)[][], statusAt = -1) => {
+    autoTable(doc, {
+      startY: state.y, margin: { left: M, right: M, bottom: FOOT + 2, top: 16 }, theme: "plain",
+      head: [columns.map((c) => c.label)], body: rows.map((r) => r.map((v) => (typeof v === "number" ? formatNumber(v) : v))),
+      styles: { font: "Jakarta", fontSize: 7.8, textColor: INK, cellPadding: { top: 1.9, bottom: 1.9, left: 1.6, right: 1.6 }, overflow: "linebreak", lineColor: LINE, lineWidth: { bottom: 0.2 }, valign: "middle" },
+      headStyles: { fontStyle: "bold", textColor: "#ffffff", fillColor: BRAND, lineWidth: 0 },
+      columnStyles: Object.fromEntries(columns.map((c, i) => [i, { halign: c.numeric ? "right" as const : "left" as const, ...(i === statusAt ? { minCellWidth: 20 } : {}) }])),
+      rowPageBreak: "avoid",
+      didParseCell: (d) => {
+        if (d.section === "head" && columns[d.column.index].numeric) d.cell.styles.halign = "right";
+        if (d.section === "body" && d.column.index === statusAt) {
+          const s = (Object.keys(STOCK_LABEL) as StockStatus[]).find((k) => STOCK_LABEL[k] === d.cell.raw);
+          if (s) { d.cell.styles.textColor = TEXT[s]; d.cell.styles.fontStyle = "bold"; }
+        }
+      },
+    });
+  };
+  const rowsChart = (title: string, data: { name: string; value: number }[]) => {
+    const list = data.filter((d) => d.value > 0).slice(0, 12);
+    if (!list.length) return;
+    section(title, list.length * 6.5);
+    const max = Math.max(...list.map((d) => d.value)), left = M + 44, width = W - M - 14 - left;
+    for (const d of list) {
+      text(d.name, M, state.y + 3.1, { size: 8.3, max: 41 });
+      bar(left, state.y, Math.max(1.5, (d.value / max) * width), 4, FILL.IN_STOCK);
+      text(formatNumber(d.value), left + Math.max(1.5, (d.value / max) * width) + 2, state.y + 3.1, { size: 8.3, bold: true });
+      state.y += 6.5;
+    }
+    state.y += 7;
+  };
+  return { doc, W, H, state, text, bar, need, section, finish, table, rowsChart };
+}
+
+/** Stock levels as pictures first, then the full list. */
+export async function stockPdf(h: Heading, input: StockRow[]) {
+  const p = await open(h, false);
+  const { doc, W, state, text, bar } = p;
+  const rows = input.map((r) => ({ ...r, status: stockStatus(r.quantity, r.minStock) }));
+  const count = (s: StockStatus) => rows.filter((r) => r.status === s).length;
+  const width = W - M * 2;
+
+  const tiles: [string, number, string][] = [["Items", rows.length, INK], ["In stock", count("IN_STOCK"), TEXT.IN_STOCK], ["Low stock", count("LOW_STOCK"), TEXT.LOW_STOCK], ["Out of stock", count("OUT_OF_STOCK"), TEXT.OUT_OF_STOCK]];
+  tiles.forEach(([label, n, color], i) => {
+    const x = M + (width / 4) * i;
+    text(String(n), x, state.y + 5, { size: 22, bold: true, color });
+    text(label, x, state.y + 10.5, { size: 8.5, color: SOFT });
+  });
+  state.y += 16;
+  let x = M;
+  for (const s of Object.keys(FILL) as StockStatus[]) {
+    const w = (count(s) / Math.max(1, rows.length)) * width;
+    if (w > 0) { doc.setFillColor(FILL[s]).rect(x, state.y, Math.max(0.5, w - 0.7), 4.5, "F"); x += w; }
+  }
+  state.y += 15;
+
+  const levels = rows.filter((r) => r.minStock > 0).sort((a, b) => a.quantity / a.minStock - b.quantity / b.minStock || a.name.localeCompare(b.name)).slice(0, 15);
+  if (levels.length) {
+    p.section("Stock compared with minimum", levels.length * 6.8 + 10);
+    let lx = M;
+    for (const s of Object.keys(FILL) as StockStatus[]) { doc.setFillColor(FILL[s]).roundedRect(lx, state.y - 2.2, 2.8, 2.8, 0.6, 0.6, "F"); text(STOCK_LABEL[s], lx + 4, state.y, { size: 7.8, color: SOFT }); lx += 25; }
+    doc.setFillColor(INK).rect(lx, state.y - 2.6, 0.7, 3.4, "F"); text(`Minimum. Lowest ${levels.length} shown; a full bar is ${CAP}x the minimum or more.`, lx + 2.4, state.y, { size: 7.8, color: SOFT });
+    state.y += 5;
+    const left = M + 46, w = W - M - 40 - left;
+    for (const r of levels) {
+      text(r.name, M, state.y + 3.1, { size: 8.3, max: 43 });
+      bar(left, state.y, w, 4, TRACK);
+      bar(left, state.y, (Math.min(r.quantity / r.minStock, CAP) / CAP) * w, 4, FILL[r.status]);
+      doc.setFillColor(INK).rect(left + w / CAP - 0.35, state.y - 0.9, 0.7, 5.8, "F");
+      text(`${formatNumber(r.quantity)} of min. ${formatNumber(r.minStock)} ${r.unit.toLowerCase()}`, W - M, state.y + 3.1, { size: 8, align: "right" });
+      state.y += 6.8;
+    }
+    state.y += 7;
+  }
+  const categories = new Map<string, number>();
+  for (const r of rows) categories.set(r.category, (categories.get(r.category) ?? 0) + 1);
+  p.rowsChart("Items per category", [...categories].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value));
+  p.section("All items", 22);
+  state.y -= 2;
+  p.table(
+    [{ label: "Product" }, { label: "SKU" }, { label: "Category" }, { label: "Department" }, { label: "Stock", numeric: true }, { label: "Minimum", numeric: true }, { label: "Unit" }, { label: "Status" }, { label: "Location" }],
+    rows.map((r) => [r.name, r.sku, r.category, r.department, r.quantity, r.minStock, r.unit, STOCK_LABEL[r.status], r.location]), 7,
+  );
+  p.finish();
+}
+
+/** Any other report: its chart, then its table. */
+export async function reportPdf(h: Heading, r: Report) {
+  const p = await open(h, r.columns.length > 7);
+  const { doc, W, state, text } = p;
+  text(`${formatNumber(r.rows.length)} ${r.rows.length === 1 ? "record" : "records"}${r.truncated ? " (newest only, choose a shorter range for all)" : ""}`, M, state.y, { size: 9.5, color: SOFT });
+  state.y += 9;
+  if (r.chart?.data.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.name))) {
+    const data = r.chart.data, height = 34, max = Math.max(...data.map((d) => d.value)), slot = Math.min(14, (W - M * 2) / data.length);
+    p.section(r.chart.title, height + 14);
+    state.y += 2;
+    data.forEach((d, i) => {
+      const bh = Math.max(0.6, (d.value / max) * height), x = M + slot * i;
+      doc.setFillColor(FILL.IN_STOCK).rect(x + slot * 0.15, state.y + height - bh, slot * 0.7, bh, "F");
+      text(formatNumber(d.value), x + slot / 2, state.y + height - bh - 1.2, { size: 6.5, align: "center", bold: true });
+      if (data.length <= 12 || i % Math.ceil(data.length / 12) === 0) text(`${Number(d.name.slice(8))}/${Number(d.name.slice(5, 7))}`, x + slot / 2, state.y + height + 4, { size: 6.5, color: SOFT, align: "center" });
+    });
+    doc.setDrawColor(LINE).setLineWidth(0.3).line(M, state.y + height, W - M, state.y + height);
+    state.y += height + 13;
+  } else if (r.chart) p.rowsChart(r.chart.title, r.chart.data);
+  p.need(22);
+  p.table(r.columns, r.rows.map((row) => r.columns.map((c) => row[c.key] ?? "")), r.columns.findIndex((c) => c.key === "status"));
+  p.finish();
+}

@@ -2,6 +2,7 @@
 import { Bell, CheckCheck, CircleX, PackageCheck, PackageOpen, ThumbsUp, TriangleAlert, Truck, ClipboardList, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Empty, Loaded, LoadMore, PageHeader } from "@/components/common";
+import { PushSettings } from "@/components/push";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api, attempt, refresh, timeAgo, usePages } from "@/lib/client";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const ICON: Record<string, [LucideIcon, string]> = {
   request: [ClipboardList, "text-primary"], approved: [ThumbsUp, "text-primary"], rejected: [CircleX, "text-out"], sending: [Truck, "text-[#5434b8]"],
-  received: [PackageOpen, "text-[#0b655a]"], stocked: [PackageCheck, "text-ok"], low: [TriangleAlert, "text-low"], out: [CircleX, "text-out"],
+  received: [PackageOpen, "text-[#0d5f6b]"], stocked: [PackageCheck, "text-ok"], low: [TriangleAlert, "text-low"], out: [CircleX, "text-out"],
 };
 
 export default function NotificationsPage() {
@@ -20,6 +21,7 @@ export default function NotificationsPage() {
   return (
     <>
       <PageHeader title="Notifications" action={unread && <Button variant="outline" size="sm" onClick={() => attempt(() => api("POST", "/api/notifications", { id: null }), "All marked as read")}><CheckCheck />Mark all as read</Button>} />
+      <PushSettings />
       <Card className="overflow-hidden">
         <Loaded data={pages.rows} error={pages.error} retry={pages.retry} empty={<Empty icon={Bell} title="No notifications yet">Request updates and stock alerts will appear here.</Empty>}>
           {(rows) => (

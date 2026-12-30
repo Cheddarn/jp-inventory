@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common";
 import { useMeta } from "@/components/meta";
+import { PushSettings } from "@/components/push";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
@@ -21,6 +22,7 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="Profile" />
+      <div className="max-w-xl"><PushSettings /></div>
       <div className="grid max-w-xl gap-5">
         <Card className="p-4 sm:p-5">
           <dl className="mb-5 grid gap-3 sm:grid-cols-2">{[["Email", me.email], ["Role", ROLE_LABEL[me.role]], ...(me.departmentId ? [["Department", departmentNames([me.departmentId])]] : [])].map(([k, v]) => <div key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="font-medium break-words">{v}</dd></div>)}</dl>
@@ -40,7 +42,7 @@ export default function ProfilePage() {
           }}>
             <input type="email" autoComplete="username" value={me.email} readOnly hidden />
             <Field label="Current password">{(p) => <Input {...p} type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />}</Field>
-            <Field label="New password" hint="At least 8 characters">{(p) => <Input {...p} type="password" autoComplete="new-password" required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />}</Field>
+            <Field label="New password" hint="At least 8 characters. Your other devices will be signed out.">{(p) => <Input {...p} type="password" autoComplete="new-password" required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />}</Field>
             {error && <p role="alert" className="font-medium text-out">{error}</p>}
             <Button type="submit" busy={saving} variant="outline">Change password</Button>
           </form>

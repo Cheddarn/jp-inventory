@@ -1,29 +1,38 @@
 @import "tailwindcss";
-@import "@fontsource-variable/public-sans/wght.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
 
+/* Brand colours come from the Jade Physio logo: forest, mint and gold. */
 :root {
-  --background: #f4f6f9;
-  --foreground: #14233b;
+  --brand: #1b5c3d;
+  --brand-deep: #144730;
+  --mint: #c6f5b1;
+  --gold: #b8903b;
+  --background: #f4f6f4;
+  --foreground: #13251c;
   --card: #ffffff;
-  --muted: #edf1f6;
-  --muted-foreground: #566479;
-  --border: #dde4ec;
-  --input: #c6d0dc;
-  --primary: #1f5fd0;
-  --primary-hover: #194fb0;
-  --primary-soft: #e9f0fd;
-  --ok: #14764a;
-  --ok-soft: #e5f4ec;
-  --ok-fill: #23a068;
-  --low: #8f5300;
-  --low-soft: #fdf1dc;
+  --muted: #eff3ef;
+  --muted-foreground: #52655a;
+  --border: #e9eeea;
+  --input: #d5dfd8;
+  --primary: #1b5c3d;
+  --primary-hover: #144730;
+  --primary-soft: #e4f2e6;
+  --ok: #1b5c3d;
+  --ok-soft: #dff3e2;
+  --ok-fill: #2a8a5c;
+  --low: #8a5200;
+  --low-soft: #fdf0d6;
   --low-fill: #e0940f;
-  --out: #b3261e;
-  --out-soft: #fdeae8;
-  --out-fill: #d33c32;
+  --out: #b02a20;
+  --out-soft: #fce9e6;
+  --out-fill: #cf3a2f;
 }
 @theme inline {
-  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-mint: var(--mint);
+  --color-gold: var(--gold);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -43,8 +52,8 @@
   --color-out: var(--out);
   --color-out-soft: var(--out-soft);
   --color-out-fill: var(--out-fill);
-  --shadow-card: 0 1px 2px rgb(20 35 59 / 0.05);
-  --shadow-lift: 0 12px 32px -8px rgb(20 35 59 / 0.28);
+  --shadow-card: 0 1px 2px rgb(19 37 28 / 0.04), 0 8px 24px -16px rgb(19 37 28 / 0.18);
+  --shadow-lift: 0 12px 32px -8px rgb(19 37 28 / 0.28);
   --animate-sheet: sheet 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade: fade 0.16s ease-out;
   @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
@@ -53,12 +62,20 @@
 @layer base {
   * { border-color: var(--border); }
   html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); word-spacing: 0.07em; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   button, select, summary, [role="button"] { cursor: pointer; }
   :focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
 }
 .nums { font-variant-numeric: tabular-nums; }
+.select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2352655a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  padding-right: 2.6rem;
+  text-overflow: ellipsis;
+}
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

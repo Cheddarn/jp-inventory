@@ -12,11 +12,11 @@ import { Dialog } from "./ui/dialog";
 export function Photo({ id, alt, size = "thumb", className }: { id: string | null | undefined; alt: string; size?: "thumb" | "full"; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (!id || failed === id) {
-    return <span className={cn("grid place-items-center overflow-hidden rounded-xl bg-muted text-[#8d9bad]", className)} role="img" aria-label={`${alt}, no photo`}><Package className="size-2/5 max-h-14" aria-hidden /></span>;
+    return <span className={cn("grid place-items-center overflow-hidden rounded-2xl bg-primary-soft text-[#7fa58d]", className)} role="img" aria-label={`${alt}, no photo`}><Package className="size-2/5 max-h-14" aria-hidden /></span>;
   }
   // Already resized and converted to WebP by the server, and private to the signed-in user, so next/image would add nothing.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`/api/photos/${id}?size=${size}`} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(id)} className={cn("rounded-xl bg-muted object-cover", className)} />;
+  return <img src={`/api/photos/${id}?size=${size}`} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(id)} className={cn("rounded-2xl bg-muted object-cover", className)} />;
 }
 
 /** Thumbnails that open full size. */
@@ -28,7 +28,7 @@ export function PhotoStrip({ photos }: { photos: PhotoRef[] }) {
       {photos.map((p) => (
         <button key={p.id} type="button" onClick={() => setOpen(p)} className="grid gap-1 text-left">
           <Photo id={p.id} alt={PHOTO_LABEL[p.kind]} className="size-24" />
-          <span className="text-[13px] text-muted-foreground">{PHOTO_LABEL[p.kind]}</span>
+          {p.kind !== "product" && <span className="text-[13px] text-muted-foreground">{PHOTO_LABEL[p.kind]}</span>}
         </button>
       ))}
       <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpen(null)} title={open ? PHOTO_LABEL[open.kind] : ""} className="sm:max-w-3xl">
@@ -53,7 +53,7 @@ export function PhotoButtons({ onPick, multiple }: { onPick: (files: File[]) => 
     if (good.length < files.length) toast.error("Use JPG, PNG or WEBP photos under 25 MB.");
     if (good.length) onPick(good);
   };
-  const style = "flex h-20 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-input bg-background text-[15px] font-semibold hover:border-primary hover:bg-primary-soft";
+  const style = "flex h-20 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted text-[15px] font-semibold hover:bg-primary-soft";
   return (
     <div className="flex gap-3">
       <button type="button" className={cn(style, "md:hidden")} onClick={() => camera.current?.click()}><Camera className="size-6 text-primary" />Take photo</button>

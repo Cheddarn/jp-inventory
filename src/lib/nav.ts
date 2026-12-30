@@ -1,10 +1,10 @@
 import {
-  Activity, ArrowLeftRight, Bell, Boxes, Building2, ChartColumn, CircleUser, ClipboardList, House, PackageCheck, PackageMinus,
+  Activity, ArrowLeftRight, Bell, Boxes, Building2, ChartColumn, CircleUser, ClipboardList, Gauge, House, PackageCheck, PackageMinus,
   PackagePlus, Settings, Tags, TriangleAlert, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { isStaff, type Role } from "./types";
 
-export interface NavItem { href: string; label: string; short?: string; icon: LucideIcon }
+export interface NavItem { href: string; label: string; short?: string; icon: LucideIcon; group?: string }
 const home: NavItem = { href: "/dashboard", label: "Dashboard", short: "Home", icon: House };
 const inventory: NavItem = { href: "/inventory", label: "Inventory", icon: Boxes };
 const requests: NavItem = { href: "/requests", label: "Restock Requests", short: "Requests", icon: ClipboardList };
@@ -24,9 +24,13 @@ const staff: NavItem[] = [
 ];
 export const NAV: Record<Role, NavItem[]> = {
   admin: [
-    home, inventory, { href: "/categories", label: "Categories", icon: Tags }, { href: "/departments", label: "Departments", icon: Building2 },
-    requests, movements, reports, { href: "/users", label: "User Management", icon: Users }, notifications,
-    { href: "/activity", label: "Activity Logs", icon: Activity }, { href: "/settings", label: "Settings", icon: Settings },
+    home, inventory, requests, movements, reports, notifications,
+    { href: "/departments", label: "Departments", icon: Building2, group: "Master data" },
+    { href: "/categories", label: "Categories", icon: Tags, group: "Master data" },
+    { href: "/minimums", label: "Minimum Stock", icon: Gauge, group: "Master data" },
+    { href: "/users", label: "User Management", icon: Users, group: "Administration" },
+    { href: "/activity", label: "Activity Logs", icon: Activity, group: "Administration" },
+    { href: "/settings", label: "Settings", icon: Settings, group: "Administration" },
   ],
   manager: [
     home, inventory, lowStock, requests, { href: "/deliveries", label: "Sending / Deliveries", short: "Deliveries", icon: Truck },
@@ -39,8 +43,8 @@ export const NAV: Record<Role, NavItem[]> = {
 export const TABS: Record<Role, string[]> = {
   admin: ["/dashboard", "/inventory", "/requests", "/reports"],
   manager: ["/dashboard", "/inventory", "/requests", "/deliveries"],
-  physiotherapist: ["/dashboard", "/usage", "/requests", "/receiving"],
-  cleaning: ["/dashboard", "/usage", "/requests", "/receiving"],
+  physiotherapist: ["/dashboard", "/inventory", "/usage", "/requests"],
+  cleaning: ["/dashboard", "/inventory", "/usage", "/requests"],
 };
 
 export function canOpen(role: Role, path: string) {

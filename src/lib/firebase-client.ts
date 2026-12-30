@@ -52,6 +52,8 @@ export async function changePassword(email: string, current: string, next: strin
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(email, current));
     await updatePassword(user, next);
     await signOut(auth());
+    // Signing in again keeps this device in and signs every other device out.
+    await signIn(email, next);
   } catch (e) {
     const err = explain(e);
     throw err.message.startsWith("Email or password") ? new Error("Your current password is incorrect.") : err;

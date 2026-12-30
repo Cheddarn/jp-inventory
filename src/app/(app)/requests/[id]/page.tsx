@@ -45,7 +45,7 @@ function View({ request: r, item }: Detail) {
   ];
   return (
     <>
-      <PageHeader back={{ href: "/requests", label: isStaff ? "My requests" : "Restock requests" }} title={r.itemName} description={r.code} action={<RequestBadge status={r.status} />} />
+      <PageHeader back={{ href: "/requests", label: isStaff ? "My requests" : "Restock requests" }} title={r.itemName} description={r.code} />
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <div className="grid gap-5">
           <Card className="grid gap-5 p-4 sm:p-5">
